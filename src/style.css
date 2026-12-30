@@ -9,38 +9,39 @@
 :root {
   color-scheme: dark;
   font: 14px/1.5 'Inter Variable', system-ui, sans-serif;
-  --bg: #09090b;
-  --sidebar: #101013;
-  --surface: #151518;
-  --border: #27272a;
-  --accent: #8b5cf6;
-  --light: #a78bfa;
-  --ink: #fafafa;
-  --muted: #a1a1aa;
+  --bg: #141414;
+  --sidebar: #191919;
+  --surface: #202020;
+  --elevated: #292929;
+  --border: #343434;
+  --accent: #FF6835;
+  --light: #FF9C78;
+  --ink: #F2F0EB;
+  --muted: #A6A5A1;
   --green: #34d399;
   background: var(--bg);
   color: var(--ink);
 }
 button, a, select {cursor:pointer; transition:background .15s, color .15s, border-color .15s}
 button:disabled {opacity:.5; cursor:default}
-:focus-visible {outline:2px solid #bfabff; outline-offset:3px}
+:focus-visible {outline:2px solid #FF996F; outline-offset:3px}
 svg {flex-shrink:0; stroke-width:1.8}
 .muted {color:var(--muted)}
 h1 {font-size:30px; font-weight:650; letter-spacing:-1.15px; margin-bottom:22px; overflow-wrap:anywhere}
 h2, .section-title {font-size:18px; letter-spacing:-.45px; font-weight:600}
 h3 {font-size:23px; font-weight:620; letter-spacing:-.6px; line-height:1.35; margin:9px 0}
-p {color:#b7b7c1; overflow-wrap:anywhere}
-mark {background:#553c83; color:#fff; border-radius:3px}
+p {color:#bdbbb6; overflow-wrap:anywhere}
+mark {background:#693b2a; color:#fff; border-radius:3px}
 button, .section-title a, .legend {display:inline-flex; align-items:center; justify-content:center; gap:8px; font-weight:500}
 .primary,.secondary,.danger {border-radius:9px; padding:9px 15px; font-size:13px; min-height:38px}
-.primary {background:#7848df; color:white; font-weight:600; box-shadow:inset 0 1px #ffffff22}
-.primary:hover {background:#8554ec}
-.secondary, .danger {border:1px solid #35353b; background:#1c1c21}
-.secondary:hover, .icon:hover, .shortcut:hover {background:#27272e; color:white}
+.primary {background:var(--accent); color:#141414; font-weight:600; box-shadow:inset 0 1px #ffffff22}
+.primary:hover {background:#ff8358}
+.secondary, .danger {border:1px solid #343434; background:var(--elevated)}
+.secondary:hover, .icon:hover, .shortcut:hover {background:#343434; color:white}
 .danger, [role=alert] {color:#ff9aa4}
 .danger:hover {background:#392025}
 .icon {width:34px; height:34px; border-radius:7px; color:var(--muted); flex-shrink:0}
-.icon[aria-pressed=true] {background:#2b2142; color:#c2afff}
+.icon[aria-pressed=true] {background:#422d25; color:#FF996F}
 .shell {--rail:232px}
 .compact {--rail:76px}
 aside {position:fixed; inset:0 auto 0 0; width:var(--rail); display:flex; flex-direction:column; background:var(--sidebar); border-right:1px solid var(--border); padding:0 15px; z-index:5; overflow:auto}
@@ -48,9 +49,9 @@ aside {position:fixed; inset:0 auto 0 0; width:var(--rail); display:flex; flex-d
 .brand {height:72px; margin:0 7px 22px; flex-shrink:0; gap:10px; font-weight:730; letter-spacing:2.3px; font-size:16px}
 .brand img {width:32px}
 .brand button {margin-left:auto; width:26px}
-nav a {height:43px; gap:13px; margin:4px 0; padding:0 14px; color:#b0b0ba; border-radius:9px; font-weight:500}
-nav a:hover {background:#1b1b20; color:white}
-nav a.active {background:#241c36; color:#bc9fff}
+nav a {height:43px; gap:13px; margin:4px 0; padding:0 14px; color:#bdbbb6; border-radius:9px; font-weight:500}
+nav a:hover {background:var(--elevated); color:white}
+nav a.active {background:#37261f; color:#ff8f66}
 .local {border-top:1px solid var(--border); margin-top:18px; padding:21px 8px; gap:9px; color:var(--muted); font-size:12px}
 .local i,.mode i,.legend i {width:7px; height:7px; border-radius:50%; background:var(--green); flex:none}
 .local .problem {background:#fd7683}
@@ -58,46 +59,46 @@ nav a.active {background:#241c36; color:#bc9fff}
 .content {margin-left:var(--rail)}
 header {height:72px; gap:14px; border-bottom:1px solid var(--border); padding:0 clamp(22px,3vw,56px)}
 header strong {font-size:15px; font-weight:600}
-.mode {color:#c5b1ff; padding:5px 10px; border-radius:20px; border:1px solid #413059; font-size:12px; background:#1c162c}
+.mode {color:#ffa585; padding:5px 10px; border-radius:20px; border:1px solid #593b30; font-size:12px; background:#37261f}
 .mode i {background:var(--light)}
-.mode:hover {background:#2a2042}
+.mode:hover {background:#432d23}
 .shortcut {padding:7px 10px; color:var(--muted); border-radius:8px}
-kbd {font:500 12px 'Inter Variable',sans-serif; padding:4px 7px; color:#bcbcc6; background:#202025; border:1px solid #35353c; border-radius:6px; white-space:nowrap}
+kbd {font:500 12px 'Inter Variable',sans-serif; padding:4px 7px; color:#bcbcc6; background:#292929; border:1px solid #343434; border-radius:6px; white-space:nowrap}
 .mobile-only,.shade {display:none}
 main {max-width:1330px; margin:auto; padding:32px clamp(24px,3.6vw,62px) 60px}
 .search {display:flex; align-items:center; gap:14px; padding:0 18px; border:1px solid #343439; border-radius:13px; background:var(--surface); color:var(--muted); height:54px}
 .home-search {height:60px; font-size:16px}
 .search:focus-within {border-color:var(--light)}
 .search input {flex:1; min-width:0; outline:none; color:var(--ink)}
-.search input::placeholder {color:#9797a3}
+.search input::placeholder {color:#a6a5a1}
 .suggestions {margin:12px 0 28px; display:flex; align-items:center; gap:9px; flex-wrap:wrap; font-size:12px; color:var(--muted)}
-.suggestions button {background:#17171b; color:#b7b7c2; padding:4px 10px; border-radius:6px; border:1px solid #28282e}
-.suggestions button:hover {color:white; border-color:#65538c}
+.suggestions button {background:#202020; color:#bdbbb6; padding:4px 10px; border-radius:6px; border:1px solid #343434}
+.suggestions button:hover {color:white; border-color:#9e5d45}
 .section-title {justify-content:space-between; margin:0 0 14px}
-.section-title a,.text-btn {color:#bba3ff; font-size:13px; letter-spacing:0}
+.section-title a,.text-btn {color:#ff966f; font-size:13px; letter-spacing:0}
 .section-title a:hover,.text-btn:hover {color:white}
-.hero {position:relative; overflow:hidden; background:linear-gradient(105deg,#17161e 40%,#1c162b); border:1px solid #382e4e; border-radius:16px; padding:26px 30px}
+.hero {position:relative; overflow:hidden; background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:26px 30px}
 .hero-copy {position:relative; max-width:61%; overflow-wrap:anywhere}
 .hero-copy p {font-size:14px; line-height:1.6; margin-bottom:8px}
-.next {display:flex; gap:9px; align-items:baseline; color:#c9b5ff; font-size:13px; margin-bottom:17px}
+.next {display:flex; gap:9px; align-items:baseline; color:#ffa585; font-size:13px; margin-bottom:17px}
 .next svg {align-self:center}
-.layers {position:absolute; width:40%; height:96%; right:1%; top:2%}
+
 .site,.stat-icon {display:inline-grid; place-items:center; border-radius:6px; width:23px; height:23px; flex-shrink:0}
 .site.large,.stat-icon {width:36px; height:36px; border-radius:9px}
 .stats {display:grid; grid-template-columns:repeat(3,1fr) 1.2fr; margin:20px 0 30px; padding:18px 0; border-block:1px solid var(--border); font-size:12px}
 .stat,.activity {display:flex; align-items:center; gap:13px; padding:0 7%; border-right:1px solid var(--border)}
 .stat:first-child {padding-left:0}
-.stat-icon {color:#b9a3ff; background:#211b30}
+.stat-icon {color:#ff8b60; background:#38261e}
 .stat strong {display:block; font-size:22px; font-weight:600; margin-top:2px}
 .activity {border:0; justify-content:space-between; padding-right:0}
 .bars {display:flex; gap:6px; height:48px; align-items:end; font-size:10px; color:var(--muted)}
 .bars div {text-align:center}
-.bars i {display:block; background:#7952c8; width:12px; border-radius:3px; margin-bottom:3px}
-.bars div:last-child i {background:#b595ff}
+.bars i {display:block; background:#c95a34; width:12px; border-radius:3px; margin-bottom:3px}
+.bars div:last-child i {background:#ff6835}
 .cards {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px}
 .card,.box,.empty {background:var(--surface); border:1px solid var(--border); border-radius:13px; padding:20px}
 .card {display:flex; flex-direction:column; position:relative; gap:15px; transition:border-color .15s; min-width:0}
-.card:hover {border-color:#53436e}
+.card:hover {border-color:#85543e}
 .card-copy {flex:1; min-width:0}
 .card h2 {font-size:16px; margin-bottom:6px}
 .card-link {text-align:left; font-weight:600; overflow-wrap:anywhere}
@@ -112,10 +113,10 @@ main {max-width:1330px; margin:auto; padding:32px clamp(24px,3.6vw,62px) 60px}
 .empty {display:grid; justify-items:center; gap:16px; padding:44px 20px; text-align:center; color:var(--muted)}
 .empty h2 {color:var(--ink)}
 .filters {gap:10px; margin:18px 0 22px; flex-wrap:wrap}
-select,input[type=date],.stack input:not([type=checkbox]),textarea {background:#101014; border:1px solid #38383e; padding:10px 12px; border-radius:8px; font-size:13px; color:var(--ink); max-width:100%}
+select,input[type=date],.stack input:not([type=checkbox]),textarea {background:#191919; border:1px solid #343434; padding:10px 12px; border-radius:8px; font-size:13px; color:var(--ink); max-width:100%}
 .filters select {max-width:220px}
-.hour {border-left:1px solid #403354; padding-left:22px; padding-bottom:26px; position:relative}
-.hour h2 {font-size:14px; color:#c3aaff; margin-bottom:12px}
+.hour {border-left:1px solid #704231; padding-left:22px; padding-bottom:26px; position:relative}
+.hour h2 {font-size:14px; color:#ff996f; margin-bottom:12px}
 .hour::before {content:''; position:absolute; left:-5px; top:6px; width:9px; height:9px; background:var(--accent); border-radius:50%}
 .stack {display:flex; flex-direction:column; gap:18px; overflow-wrap:anywhere}
 .stack p {white-space:pre-wrap}
@@ -126,20 +127,20 @@ input[type=checkbox] {accent-color:var(--accent); width:17px; height:17px; flex:
 .box {max-width:760px; margin-bottom:18px; padding:26px}
 .warning {margin-bottom:20px}
 .warning a {text-decoration:underline}
-dialog {margin:0 0 0 auto; height:100dvh; max-height:none; width:min(520px,100vw); max-width:none; color:var(--ink); background:#131316; border-left:1px solid var(--border)}
+dialog {margin:0 0 0 auto; height:100dvh; max-height:none; width:min(520px,100vw); max-width:none; color:var(--ink); background:#202020; border-left:1px solid var(--border)}
 dialog::backdrop {background:#050507a8}
-.panel-head {justify-content:space-between; position:sticky; top:0; z-index:1; background:#131316; padding:18px 26px; border-bottom:1px solid var(--border)}
+.panel-head {justify-content:space-between; position:sticky; top:0; z-index:1; background:#202020; padding:18px 26px; border-bottom:1px solid var(--border)}
 .panel-body {padding:26px}
-.stack small {display:block; color:#bba4ff; font-size:13px; font-weight:600; margin-bottom:7px}
+.stack small {display:block; color:#ff9974; font-size:13px; font-weight:600; margin-bottom:7px}
 .stack img {border-radius:10px; max-height:330px; object-fit:contain}
 .resource {gap:10px; padding:14px 0; border-bottom:1px solid var(--border)}
-.resource a {flex:1; color:#d4c8fc; font-size:13px; overflow-wrap:anywhere}
+.resource a {flex:1; color:#ffb99e; font-size:13px; overflow-wrap:anywhere}
 .resource a svg {display:inline; margin-left:5px}
 .resource a:hover {text-decoration:underline}
 .legend {color:var(--muted); font-size:12px}
 .graph {display:grid; grid-template-columns:minmax(0,1fr) 285px; gap:16px}
 .graph>svg {touch-action:none}
-.graph>svg {width:100%; height:clamp(420px,68vh,800px); background:radial-gradient(#28282e 1px,transparent 1px) 0 0/18px 18px; border:1px solid var(--border); border-radius:14px; cursor:grab; user-select:none}
+.graph>svg {width:100%; height:clamp(420px,68vh,800px); background:radial-gradient(#343434 1px,transparent 1px) 0 0/18px 18px; border:1px solid var(--border); border-radius:14px; cursor:grab; user-select:none}
 .graph g[role=button] {cursor:pointer}
 .graph g[role=button]:focus-visible circle:last-of-type {stroke:white}
 .graph .box {align-self:start}
@@ -181,8 +182,7 @@ dialog::backdrop {background:#050507a8}
   .mode {font-size:11px; padding:5px 8px}
   .hero {padding:20px}
   .hero-copy {max-width:100%}
-  .layers {width:115px; height:80px; top:4px; right:4px; opacity:.7}
-  .hero h3 {font-size:20px; min-height:42px; max-width:65%}
+  .hero h3 {font-size:20px; max-width:100%}
   .hero .primary,.hero .secondary {font-size:12px; padding:9px 11px}
   .stats {padding:12px 0; margin:16px 0 22px}
   .stat {padding:0 5%; font-size:11px}
@@ -208,4 +208,26 @@ dialog::backdrop {background:#050507a8}
   .hero .secondary,.hero .primary {flex:1; white-space:nowrap}
   .hero .primary {flex-basis:100%}
   .suggestions>span {display:none}
+}
+
+
+.engine-status {font-size:11px; color:var(--muted); padding:0 8px 18px}
+.local {padding-bottom:12px}
+.compact .engine-status {display:none}
+.hero {display:flex; align-items:center; justify-content:space-between; gap:24px}
+.hero-copy {flex:1; max-width:none; min-width:0}
+.hero-evidence {width:36%; border:1px solid var(--border); border-radius:12px; background:var(--sidebar); padding:16px; min-width:0}
+.hero-evidence img {width:100%; max-height:200px; object-fit:contain; border-radius:6px}
+.hero-evidence a {display:block; color:var(--muted); font-size:13px; margin-top:8px; overflow-wrap:anywhere}
+.hero-evidence a:hover {color:var(--accent)}
+.drop-zone {padding:16px; border:1px dashed #666; border-radius:10px; background:var(--sidebar)}
+.upload {color:var(--light); font-size:13px; cursor:pointer}
+.upload input[type=file] {padding:3px; border:none}
+.upload input::file-selector-button {cursor:pointer; padding:5px; background:var(--elevated); border-radius:6px; margin-right:6px}
+.card small {font-size:12px; color:var(--light)}
+@media(max-width:800px) {
+  .hero {display:block}
+  .hero-evidence {width:100%; margin-top:18px}
+  .hero-evidence:not(:has(img)) {display:none}
+  .mobile .engine-status {display:block}
 }

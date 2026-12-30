@@ -1,4 +1,9 @@
 export interface Session {
+  id?: string
+  ocr?: string
+  tags?: string[]
+  errors?: string[]
+  status?: string
   title: string
   note: string
   next?: string
@@ -14,6 +19,8 @@ export interface Preferences {
 }
 
 export interface Library {
+  connected: boolean
+  semantic: boolean
   rows: Session[]
   sample: boolean
   review: (row: Session) => void

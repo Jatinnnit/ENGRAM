@@ -4,9 +4,9 @@ import { parse, storage } from '../services/storage'
 import { stamp } from '../utils/memory'
 import type { Library, Preferences, Session } from '../types'
 
-export function Privacy({library,personal,importRows,clear,blocked}:{library:Library,personal:Session[],importRows:(rows:Session[])=>void,clear:()=>void,blocked:boolean}) {
+export function Privacy({library,personal,importRows,clear,blocked,migrate}:{library:Library,personal:Session[],importRows:(rows:Session[])=>void,clear:()=>void,blocked:boolean,migrate?:()=>void}) {
   const [message,setMessage] = useState('')
-  const bytes = storage.bytes()
+  const bytes = library.connected ? JSON.stringify(personal).length : storage.bytes()
   function download() {
     const link = document.createElement('a')
     link.download = 'engram-sessions.json'
@@ -28,7 +28,8 @@ export function Privacy({library,personal,importRows,clear,blocked}:{library:Lib
     <section className="box stack">
       <h2 className="flex gap-2"><ShieldCheck size={20}/>Local storage</h2>
       <p>{bytes===null?'Usage unavailable':(bytes/1024).toFixed(1)+' KiB estimated usage'} · {personal.length} personal workspaces</p>
-      <p>Notes, URLs, snapshots and preferences live unencrypted in this browser profile. The extension and each website have separate storage. Clearing site data removes your library. Large snapshots can fill the browser quota.</p>
+      <p>{library.connected?'The local engine stores workspaces and screenshots in %LOCALAPPDATA%\\ENGRAM. Preferences stay in your browser.':'Notes, URLs, snapshots and preferences live in this browser profile. The extension and each website have separate storage. Clearing site data removes the browser library. Large snapshots can fill the browser quota.'} Personal data and exports are unencrypted.</p>
+      {migrate && <button className="primary" disabled={blocked} onClick={migrate}>Move browser sessions to local engine</button>}
       <div className="flex flex-wrap gap-3">
         <button className="secondary" disabled={blocked} onClick={download}><Download size={16}/>Export JSON</button>
         <button className="secondary" disabled={blocked} onClick={()=>document.getElementById('import')?.click()}><Upload size={16}/>Import JSON</button>

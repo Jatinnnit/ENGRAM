@@ -14,7 +14,7 @@ export const stamp = (time: number) => {
 }
 export const terms = (query: string) => query.toLowerCase().trim().split(/\s+/).filter(Boolean)
 export function matches(r: Session, query: string) {
-  const haystack = [r.title, r.note, r.next, ...r.urls].join(' ').toLowerCase()
+  const haystack = [r.title, r.note, r.next, r.ocr, ...r.urls, ...r.tags??[]].join(' ').toLowerCase()
   return terms(query).every(w => haystack.includes(w))
 }
 export const count = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's')

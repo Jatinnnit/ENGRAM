@@ -5,7 +5,7 @@ import type { Library, Session } from '../types'
 import { domain, domains } from '../utils/memory'
 
 type Node = {id:string, label:string, kind:'Workspace'|'Website'|'Shared resource', rows:Session[], x:number,y:number}
-const colors = {'Workspace':'#a78bfa','Website':'#34d399','Shared resource':'#72baff'}
+const colors = {'Workspace':'#FF9C78','Website':'#34d399','Shared resource':'#72baff'}
 
 function layout(rows:Session[]) {
   const sites = domains(rows)
@@ -15,7 +15,8 @@ function layout(rows:Session[]) {
   function place(id:string,label:string,kind:Node['kind'],linked:Session[],angle:number,radius:number) {
     nodes.push({id,label,kind,rows:linked,x:Math.cos(angle)*radius,y:Math.sin(angle)*radius})
   }
-  const sorted = [...rows].sort((a,b)=>domain(a.urls[0]).localeCompare(domain(b.urls[0])))
+  const site = (r:Session)=>r.urls.length?domain(r.urls[0]):''
+  const sorted = [...rows].sort((a,b)=>site(a).localeCompare(site(b)))
   sorted.forEach((r,i)=>place('w'+i,r.title,'Workspace',[r],i*2*Math.PI/rows.length,outer))
   sites.forEach(host=>{
     const linked = sorted.filter(r=>domains([r]).includes(host))
@@ -61,7 +62,7 @@ export function Graph({library}:{library:Library}) {
         drag.current={x:e.clientX,y:e.clientY}
       }} onLostPointerCapture={()=>{drag.current=null}}>
         <g transform={`translate(${offset.x} ${offset.y}) scale(${zoom})`}>
-          {edges.map(([a,b],i)=><line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={selected && [a,b].includes(selected)?'#b79aff':'#403951'} opacity={selected && ![a,b].includes(selected) ? .2 : 1}/>)}
+          {edges.map(([a,b],i)=><line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={selected && [a,b].includes(selected)?'#ff936d':'#684737'} opacity={selected && ![a,b].includes(selected) ? .2 : 1}/>)}
           {nodes.map(n=><g key={n.id} role="button" tabIndex={0} aria-label={n.label} aria-pressed={n===selected} transform={`translate(${n.x} ${n.y})`} onClick={()=>setSelected(n)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(n)}}} opacity={!selected||active.has(n)?1:.25}>
             <title>{n.label}</title><circle r={17} fill="transparent"/>
             <circle r={n===selected?12:8} fill={colors[n.kind]} stroke="#191821" strokeWidth={2}/>

@@ -15,14 +15,16 @@ export function parse(raw: string): Session[] {
   return rows.map(r => {
     if (!r || typeof r.title !== 'string' || typeof r.note !== 'string' ||
         (r.next !== undefined && typeof r.next !== 'string') ||
-        !Array.isArray(r.urls) || !r.urls.length ||
+        !Array.isArray(r.urls) || (!r.urls.length && !r.img) ||
+        (r.ocr !== undefined && (typeof r.ocr !== 'string' || (r.ocr && !r.img))) ||
+        (r.tags !== undefined && (!Array.isArray(r.tags) || !r.tags.every((tag:unknown)=>typeof tag==='string'))) ||
         !r.urls.every((url: unknown) => typeof url === 'string' && valid(url)) ||
         !Number.isFinite(r.time) || !Number.isFinite(new Date(r.time).getTime()) ||
-        (r.img != null && r.img !== '' && (typeof r.img !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.img)))) {
+        (r.img != null && r.img !== '' && (typeof r.img !== 'string' || r.img.length>11184835 || !/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(r.img)))) {
       throw Error('Invalid workspace')
     }
-    const {title, note, next, time} = r
-    return {title, note, next, time, urls: [...new Set<string>(r.urls)], img: r.img || ''}
+    const {title, note, next, time, ocr, tags} = r
+    return {title, note, next, time, ocr, tags, urls: [...new Set<string>(r.urls)], img: r.img || ''}
   }).sort((a,b) => b.time - a.time)
 }
 

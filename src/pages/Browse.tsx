@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { engine, type Match } from '../services/engine'
 import { ChevronLeft, ChevronRight, Grid2X2, List, Search } from 'lucide-react'
 import { Card, Empty } from '../components/Memory'
 import { clock, day, domains, matches } from '../utils/memory'
@@ -15,13 +16,32 @@ export function Browse({library,query,search,view,workspace}:{library:Library,qu
   const [oldest,setOldest] = useState(false)
   const [date,setDate] = useState('')
   const [host,setHost] = useState('')
-  const rows = library.rows.filter(r=>matches(r,query) && (!date || day(r.time)===date) && (!host || domains([r]).includes(host)))
-  if (oldest) rows.reverse()
+  const [results,setResults] = useState<{query:string,hits:Match[]}>()
+  const [sort,setSort] = useState('relevance')
+  const active = library.connected && !!query.trim()
+  useEffect(()=>{
+    setResults(undefined)
+    if (!active) return
+    const controller = new AbortController()
+    const timer = setTimeout(()=>{
+      engine.search(query,library.sample,controller.signal).then(hits=>setResults({query,hits})).catch(()=>{
+        if (!controller.signal.aborted) setResults(undefined)
+      })
+    },250)
+    return ()=>{clearTimeout(timer);controller.abort()}
+  },[query,active,library.sample,library.semantic,library.rows.length])
+  const hits = active && results?.query===query ? results.hits : undefined
+  const byId = new Map(library.rows.map(r=>[r.id,r]))
+  const filtered = hits ? [...hits.flatMap(h=>byId.get(h.id)??[]),...library.rows.filter(r=>!r.id && matches(r,query))] : library.rows.filter(r=>matches(r,query))
+  const rows = filtered.filter(r=>(!date || day(r.time)===date) && (!host || domains([r]).includes(host)))
+  if (active && sort!=='relevance') rows.sort((a,b)=>sort==='old'?a.time-b.time:b.time-a.time)
+  else if (oldest && !active) rows.reverse()
   function reset() {
     search('')
     setHost('')
     setDate('')
     setOldest(false)
+    setSort('relevance')
   }
   return <>
     <h1>{workspace?'Workspaces':'Search memories'}</h1>
@@ -29,15 +49,17 @@ export function Browse({library,query,search,view,workspace}:{library:Library,qu
     <div className="filters">
       <input type="date" aria-label="Filter by date" value={date} onChange={e=>setDate(e.target.value)}/>
       <DomainFilter rows={library.rows} value={host} change={setHost}/>
-      <select aria-label="Sort" value={oldest?'old':'new'} onChange={e=>setOldest(e.target.value==='old')}><option value="new">Newest first</option><option value="old">Oldest first</option></select>
+      <select aria-label="Sort" value={active?sort:oldest?'old':'new'} onChange={e=>{setSort(e.target.value);setOldest(e.target.value==='old')}}>
+        {active && <option value="relevance">Relevance</option>}<option value="new">Newest first</option><option value="old">Oldest first</option>
+      </select>
       <button className="text-btn" onClick={reset}>Clear filters</button>
       <div className="flex ml-auto">
         <button className="icon" aria-label="Grid view" aria-pressed={layout==='grid'} onClick={()=>setLayout('grid')}><Grid2X2 size={17}/></button>
         <button className="icon" aria-label="List view" aria-pressed={layout==='list'} onClick={()=>setLayout('list')}><List size={18}/></button>
       </div>
     </div>
-    <p className="muted mb-4" role="status">{rows.length} {rows.length===1?'workspace':'workspaces'}</p>
-    {rows.length ? <div className={'cards '+layout}>{rows.map((row,i)=><Card key={i} library={library} row={row} query={query}/>)}</div> :
+    <p className="muted mb-4" role="status">{rows.length} {rows.length===1?'workspace':'workspaces'} · {hits && library.semantic?'Semantic + keyword search':'Keyword search'}</p>
+    {rows.length ? <div className={'cards '+layout}>{rows.map((row,i)=><Card key={row.id??i} library={library} row={row} query={query} match={hits?.find(h=>h.id===row.id)}/>)}</div> :
       <Empty>{query||host||date?<><h2>No matching sessions</h2><button className="secondary" onClick={reset}>Clear search and filters</button></>:<><h2>No workspaces yet</h2><button className="primary" onClick={()=>library.edit()}>Save a workspace</button></>}</Empty>}
   </>
 }

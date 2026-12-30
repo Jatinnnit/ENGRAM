@@ -64,8 +64,10 @@ async function main() {
   };
   await send('Runtime.enable');
   await send('Page.enable');
+  const connected = process.env.ENGRAM_CONNECTED==='1';
   await send('Page.addScriptToEvaluateOnNewDocument', { source:
-    'window.testAlerts=[];window.alert=m=>testAlerts.push(m);window.confirm=()=>true;' });
+    'window.testAlerts=[];window.alert=m=>testAlerts.push(m);window.confirm=()=>true;' +
+    (connected?'':"const originalFetch=window.fetch;window.fetch=(url,...args)=>String(url).startsWith('/engine/')?Promise.reject(Error('Offline')):originalFetch(url,...args);") });
   const action = async code => {
     await evaluate(code);
     await delay(65);
@@ -103,7 +105,8 @@ async function main() {
     for (let i=0;i<80 && !await evaluate("!!document.querySelector('header')");i++) await delay(100);
     assert(await evaluate("!!document.querySelector('header')"),await evaluate("location.href+' '+document.body?.innerText.slice(0,150)")+' '+JSON.stringify(errors));
     await click(create);
-    await click('dialog .secondary');
+    await action("[...document.querySelectorAll('dialog button')].find(button=>button.textContent==='List tabs to choose from').click()");
+    for (let i=0;i<40 && !await evaluate("!!document.querySelector('input[name=tab]')");i++) await delay(100);
     await check('extension imports a local tab',"!!document.querySelector('input[name=tab]')");
     await click('input[name=tab]');
     await field('[name=title]','Extension test');
@@ -118,6 +121,77 @@ async function main() {
     return;
   }
   await navigate();
+  if (connected) {
+    const wait = async condition => {
+      for (let i=0;i<150;i++) {
+        if (await evaluate(condition)) return;
+        await delay(150);
+      }
+      throw Error('Timed out waiting for '+condition);
+    };
+    await wait("document.querySelector('.engine-status')?.textContent.includes('Semantic ready')");
+    await check('loopback engine ready', "location.pathname==='/index.html' && document.querySelector('.engine-status').textContent.includes('OCR available')");
+    if (await evaluate("document.querySelector('.mode').textContent==='Personal'")) await click('.mode');
+    await route('/search');
+    await field(find,'Where was I having trouble signing in?');
+    await wait("document.querySelector('article h2')?.textContent==='Authentication failure'");
+    await check('demo semantic result with evidence',"document.querySelector('article small').textContent.includes('Semantic match')");
+    await click(review);
+    await check('demo screenshot and detected HTTP error',"document.querySelector('dialog img') && document.querySelector('dialog').textContent.includes('HTTP 401')");
+    await click(close);
+    await click(create);
+    await action(`(async()=>{
+      const canvas=document.createElement('canvas');
+      canvas.width=960;canvas.height=240;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='white';ctx.fillRect(0,0,960,240);
+      ctx.fillStyle='black';ctx.font='40px Arial';
+      ctx.fillText('Python traceback (most recent call last):',30,70);
+      ctx.fillText('ModuleNotFoundError: No module named pandas',30,155);
+      const file=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      const files=new DataTransfer();
+      files.items.add(new File([file],'test.png',{type:'image/png'}));
+      const input=document.querySelector('input[type=file]');
+      input.files=files.files;
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+    })()`);
+    await wait("!!document.querySelector('dialog textarea')?.value.includes('pandas')");
+    await check('real OCR and suggested title',"document.querySelector('[name=title]').value.includes('Python') && document.querySelector('dialog img').naturalWidth===960");
+    const testName = 'Synthetic upload '+Date.now();
+    await field('[name=title]',testName);
+    await field('[name=urls]',base+'/index.html?test=local');
+    await click(save);
+    await wait("!document.querySelector('dialog')");
+    await check('engine save without localStorage duplication',"!localStorage.engram && document.querySelector('.mode').textContent==='Personal'");
+    await route('/search');
+    await field(find,'Where was Python unable to find a package?');
+    await wait("document.querySelector('article h2')?.textContent==="+JSON.stringify(testName));
+    await check('semantic search using OCR text',"document.querySelector('article small').textContent.includes('Screenshot text')");
+    await click(review);
+    await check('evidence and recoverable tab',"document.querySelector('dialog').textContent.includes('ModuleNotFoundError') && document.querySelector('dialog a').href.includes('test=local')");
+    await click('dialog .primary');
+    await delay(450);
+    assert((await getTargets()).some(t=>t.url===base+'/index.html?test=local'));
+    console.log('PASS local workspace resumed');
+    await click('dialog .danger');
+    await wait("!document.querySelector('dialog')");
+    await check('deleted synthetic upload',"!document.querySelector('article')");
+    const legacy = 'Legacy migration '+Date.now();
+    await evaluate(`localStorage.engram=JSON.stringify([{title:${JSON.stringify(legacy)},note:"Browser note",time:1,urls:["https://example.org"]}])`);
+    await navigate();
+    await route('/privacy');
+    await wait("document.querySelector('main .primary')?.textContent.includes('Move browser sessions')");
+    await click('main .primary');
+    await wait("document.querySelector('.local').textContent.includes('Local engine connected')");
+    await check('explicit browser migration preserves record and retires browser copy',
+      `localStorage.engram==='[]' && document.querySelector('main').textContent.includes(${JSON.stringify(legacy)})`);
+    await click('.box:last-child button.danger');
+    await wait(`!document.querySelector('main').textContent.includes(${JSON.stringify(legacy)})`);
+    assert.deepEqual(errors,[]);
+    await send('Browser.close').catch(()=>{});
+    return;
+  }
+  await check('browser fallback when engine unavailable',"document.querySelector('.local').textContent.includes('Browser-only mode')");
   await evaluate('document.fonts.ready');
   await check('demo mode, local Inter and logo', "document.querySelector('.mode').textContent==='Demo mode' && document.fonts.check('14px Inter Variable') && document.querySelector('.brand img').naturalWidth>0");
   for (const [width,height] of [[1366,768],[1920,1080],[768,1024],[390,844],[360,740]]) {

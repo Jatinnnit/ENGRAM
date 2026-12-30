@@ -1,7 +1,6 @@
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock3, Globe, Layers3, Play, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Card, Empty, Resources } from '../components/Memory'
-import { Layers } from '../components/Layers'
 import { day, domains, stamp } from '../utils/memory'
 import type { Library, Session } from '../types'
 
@@ -36,17 +35,22 @@ export function Home({library,name,search}:{library:Library,name:string,search:(
     <div className="suggestions"><span>Try</span>{['login error','machine learning','project gallery'].map(q=><button key={q} onClick={()=>search(q)}>{q}</button>)}</div>
     <h2 className="section-title">Continue where you left off</h2>
     {latest ? <section className="hero">
-      <Layers/>
       <div className="hero-copy">
         <div className="flex items-center gap-2 text-xs muted"><Clock3 size={14}/>{stamp(latest.time)}</div>
         <h3>{latest.title}</h3>
-        <p className="line-clamp-2">{latest.note || 'No stopping point saved.'}</p>
+        <p className="line-clamp-2">{latest.note || latest.ocr || 'No stopping point saved.'}</p>
         {latest.next && <div className="next"><ArrowRight size={16}/><span className="line-clamp-2">{latest.next}</span></div>}
         <Resources row={latest}/>
         <div className="flex gap-3 flex-wrap mt-5">
           <button className="primary" onClick={()=>review(latest)}><Play size={16} fill="currentColor"/>Resume workspace</button>
           <button className="secondary" onClick={()=>review(latest)}>View details<ArrowUpRight size={16}/></button>
         </div>
+      </div>
+      <div className="hero-evidence">
+        {latest.img?<img src={latest.img} alt="Latest workspace screenshot"/>:<>
+          <strong>Saved resources</strong>
+          {latest.urls.slice(0,3).map(url=><a key={url} href={url} rel="noreferrer" target="_blank">{new URL(url).hostname} · {new URL(url).pathname.split('/').pop() || 'Home'}</a>)}
+        </>}
       </div>
     </section> : <Empty><h2>Your personal library is empty</h2><button className="primary" onClick={()=>edit()}>Save a workspace</button></Empty>}
     <Activity rows={rows}/>
