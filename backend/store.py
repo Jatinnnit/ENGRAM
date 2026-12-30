@@ -21,7 +21,9 @@ class Store:
         self.db.execute("PRAGMA secure_delete=ON")
         self.db.execute("""CREATE TABLE IF NOT EXISTS memories(
             id TEXT PRIMARY KEY, demo INTEGER NOT NULL, time INTEGER NOT NULL,
-            content TEXT NOT NULL, screenshot TEXT, vectors BLOB)""")
+            content TEXT NOT NULL, screenshot TEXT, vectors BLOB, vector_model TEXT)""")
+        if "vector_model" not in {r[1] for r in self.db.execute("PRAGMA table_info(memories)")}:
+            self.db.execute("ALTER TABLE memories ADD COLUMN vector_model TEXT")
 
     def save(self, items, demo=False, replace=False):
         created, old = [], []
@@ -49,8 +51,9 @@ class Store:
                             created.append(name)
                             (self.images / name).write_bytes(raw)
                         vectors = self.embed(row)
-                        self.db.execute("INSERT OR REPLACE INTO memories VALUES(?,?,?,?,?,?)",
-                                        (key, demo, item.time, json.dumps(row), name, vectors))
+                        model = self.encoder.spec.index_key if vectors is not None else None
+                        self.db.execute("INSERT OR REPLACE INTO memories VALUES(?,?,?,?,?,?,?)",
+                                        (key, demo, item.time, json.dumps(row), name, vectors, model))
             except Exception:
                 self.unlink(created)
                 raise
@@ -58,14 +61,17 @@ class Store:
             return self.list(demo)
 
     def embed(self, row):
-        if self.encoder.model is None:
+        if not self.encoder.ready:
             return None
         return self.encoder.encode([text for _, text in chunks(row)]).tobytes()
 
     def reindex(self):
+        model = self.encoder.spec.index_key
         with self.lock, self.db:
-            for key, content in self.db.execute("SELECT id,content FROM memories WHERE vectors IS NULL"):
-                self.db.execute("UPDATE memories SET vectors=? WHERE id=?", (self.embed(json.loads(content)), key))
+            for key, content in self.db.execute(
+                    "SELECT id,content FROM memories WHERE vector_model IS NOT ? OR vectors IS NULL", (model,)):
+                vectors = self.embed(json.loads(content))
+                self.db.execute("UPDATE memories SET vectors=?,vector_model=? WHERE id=?", (vectors, model, key))
 
     def unlink(self, names):
         for name in names:
@@ -85,7 +91,8 @@ class Store:
         with self.lock:
             rows = []
             for content, name, indexed in self.db.execute(
-                    "SELECT content,screenshot,vectors IS NOT NULL FROM memories WHERE demo=? ORDER BY time DESC", (demo,)):
+                    "SELECT content,screenshot,vector_model=? AND vectors IS NOT NULL "
+                    "FROM memories WHERE demo=? ORDER BY time DESC", (self.encoder.spec.index_key, demo)):
                 row = json.loads(content)
                 row["status"] = "indexed" if indexed else "keyword"
                 row["errors"] = errors(row)
@@ -97,9 +104,11 @@ class Store:
     def index(self, demo):
         with self.lock:
             rows = []
-            for content, raw in self.db.execute("SELECT content,vectors FROM memories WHERE demo=?", (demo,)):
+            for content, raw in self.db.execute(
+                    "SELECT content,CASE WHEN vector_model=? THEN vectors END FROM memories WHERE demo=?",
+                    (self.encoder.spec.index_key, demo)):
                 row = json.loads(content)
-                matrix = np.frombuffer(raw, dtype="<f4").reshape(-1, 384) if raw else None
+                matrix = np.frombuffer(raw, dtype="<f4").reshape(-1, self.encoder.spec.dimensions) if raw else None
                 rows.append((row, matrix))
             return rows
 
@@ -110,5 +119,5 @@ class Store:
         rows = self.index(demo)
         for item in rows:
             if item[0]["id"] == key:
-                return related(item, rows)
+                return related(item, rows, self.encoder.spec.related_minimum)
         raise KeyError(key)

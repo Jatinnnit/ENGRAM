@@ -1,9 +1,7 @@
 import re
-from threading import Lock
 from urllib.parse import urlsplit
 import numpy as np
 
-MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 SKIP = set("where was i having trouble with the my a an is to in find show me unable issue what did it were of for on studying".split())
 ERROR = re.compile(
     r"Traceback \(most recent call last\):|ModuleNotFoundError[^\n]*|"
@@ -37,35 +35,12 @@ def errors(row):
                               for m in ERROR.finditer(text)))[:10]
 
 
-class Encoder:
-    def __init__(self):
-        self.model = None
-        self.lock = Lock()
-        self.status = "loading"
-
-    def load(self):
-        import torch
-        from sentence_transformers import SentenceTransformer
-        torch.set_num_threads(4)
-        try:
-            self.model = SentenceTransformer(MODEL, device="cpu", local_files_only=True)
-        except OSError:
-            self.status = "downloading"
-            self.model = SentenceTransformer(MODEL, device="cpu")
-        self.status = "ready"
-
-    def encode(self, texts):
-        with self.lock:
-            return self.model.encode(texts, normalize_embeddings=True, show_progress_bar=False,
-                                     batch_size=16).astype("<f4")
-
-
 def rank(query, rows, encoder):
     words = set(re.findall(r"\w+", query.lower())) - SKIP
     codes = set(re.findall(r"\b(?:[1-5]\d\d|[a-z]+error|econnrefused)\b", query.lower()))
     if not words:
         return []
-    vector = encoder.encode([query])[0] if encoder.model else None
+    vector = encoder.encode([query], query=True)[0] if encoder.ready else None
     results = []
     for row, vectors in rows:
         parts = list(chunks(row))
@@ -79,7 +54,7 @@ def rank(query, rows, encoder):
             scores = vectors @ vector
             index = int(scores.argmax())
             similarity = float(scores[index])
-        if not exact and not code and similarity < .37:
+        if not exact and not code and similarity < encoder.spec.minimum:
             continue
         if exact or code:
             index = max(range(len(parts)), key=lambda i: sum(w in parts[i][1].lower() for w in hits))
@@ -93,7 +68,7 @@ def rank(query, rows, encoder):
     return [item for _, item in sorted(results, key=lambda x: -x[0])]
 
 
-def related(target, rows):
+def related(target, rows, minimum):
     row, vector = target
     found = []
     for other, vectors in rows:
@@ -101,7 +76,7 @@ def related(target, rows):
             continue
         shared = set(row["urls"]) & set(other["urls"])
         similarity = float((vector @ vectors.T).max()) if vector is not None and vectors is not None else 0
-        if shared or similarity >= .52:
+        if shared or similarity >= minimum:
             found.append((bool(shared), similarity, other["id"]))
     return [dict(id=key, reason="Shared link" if shared else "Similar content")
             for shared, _, key in sorted(found, reverse=True)[:3]]

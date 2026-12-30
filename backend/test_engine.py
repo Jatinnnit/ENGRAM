@@ -6,7 +6,7 @@ import unittest
 from fastapi.testclient import TestClient
 from .api import create_app, ORIGIN
 from .fixtures import SCREENS, picture, seed
-from .search import Encoder
+from .embeddings import Encoder
 from .store import Store
 from .vision import Vision
 
@@ -72,6 +72,20 @@ class EngineTests(unittest.TestCase):
         self.client.post("/memories",json=dict(title="Local query",time=1,urls=["https://example.org"]))
         self.assertEqual(self.store.search("local query")[0]["reason"],"Keywords")
         self.assertEqual(self.store.search("unrelated"),[])
+
+    def test_import_retry_and_model_boundary(self):
+        item = dict(id="a239dbeb-fde0-41b0-bcbd-7238a2b6134c", title="Browser memory",
+                    time=1, urls=["https://example.org"])
+        for _ in range(2):
+            response = self.client.post("/import", json={"rows": [item]})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(len(response.json()), 1)
+        alternate = Store(Path(self.temp.name), Encoder("bge"))
+        try:
+            self.assertIsNone(alternate.index(False)[0][1])
+            self.assertEqual(alternate.list()[0]["status"], "keyword")
+        finally:
+            alternate.db.close()
 
     def test_long_ocr_and_related(self):
         item = dict(title="Notebook",time=1,urls=["https://example.org"],img=picture(["trace"]),

@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 
 from .fixtures import seed
 from .models import Batch, Memory, Picture, Query
-from .search import Encoder
+from .embeddings import Encoder
 from .store import Store
 from .vision import Vision, decode
 
@@ -23,11 +23,19 @@ ROOT = Path(os.getenv("ENGRAM_DATA", Path(os.environ["LOCALAPPDATA"]) / "ENGRAM"
 
 
 def create_app(root=ROOT, token=None, initialize=True):
-    encoder, vision = Encoder(), Vision()
+    encoder, vision = Encoder(os.getenv("ENGRAM_EMBEDDINGS", "minilm")), Vision()
     store = Store(root, encoder)
     if token is None:
+        path = root / "engine.token"
         token = secrets.token_hex(32)
-        (root / "engine.token").write_text(token, encoding="ascii")
+        try:
+            with path.open("x", encoding="ascii") as file:
+                file.write(token)
+        except FileExistsError:
+            token = path.read_text(encoding="ascii").strip()
+        if len(token) != 64 or any(c not in "0123456789abcdef" for c in token):
+            raise ValueError("Invalid local engine token file.")
+    token_bytes = token.encode("ascii")
 
     def start():
         try:
@@ -58,7 +66,7 @@ def create_app(root=ROOT, token=None, initialize=True):
     async def guard(request: Request, call_next):
         headers = request.headers
         if (headers.get("host") != "127.0.0.1:8766" or headers.get("origin") != ORIGIN or
-                not secrets.compare_digest(headers.get("x-engram-token", ""), token)):
+                not secrets.compare_digest(headers.get("x-engram-token", "").encode("latin1"), token_bytes)):
             return JSONResponse({"detail": "Access denied"}, 403)
         if request.method == "POST" and headers.get("content-type") != "application/json":
             return JSONResponse({"detail": "Expected JSON"}, 415)
