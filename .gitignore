@@ -32,6 +32,15 @@ credentials*.json
 secrets*.json
 secrets/
 .secrets/
+*.token
+*.safetensors
+*.onnx
+*.pt
+*.pth
+model-cache/
+models-cache/
+.huggingface/
+*.sqlite3-journal
 .npmrc
 
 # Personal memory, captures, browser profiles and local databases
