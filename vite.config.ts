@@ -31,7 +31,7 @@ function engine(): Plugin {
           headers:{origin, 'x-engram-token':token, 'content-type':'application/json',
             'content-length':req.headers['content-length'] || '0'}
         }, response=>{
-          res.writeHead(response.statusCode!, {'content-type':'application/json','cache-control':'no-store'})
+          res.writeHead(response.statusCode!, {'content-type':response.headers['content-type'] ?? 'application/json','cache-control':'no-store'})
           response.pipe(res)
         })
         proxy.on('error',()=>res.writeHead(503).end())
@@ -43,8 +43,9 @@ function engine(): Plugin {
 
 export default defineConfig(({mode}) => ({
   base: './',
-  server: { host: '127.0.0.1', port: 8765, strictPort: true, cors: false, fs:{
-    deny:['.env','.env.*','*.{crt,pem,token,db,sqlite,sqlite3,sqlite3-journal}','**/.git/**','**/screenshots/**','**/.venv/**']
+  server: { host: '127.0.0.1', port: 8765, strictPort: true, cors: false,
+    watch:{ignored:['**/backend/.venv/**','**/test-results/**','**/backend/__pycache__/**']}, fs:{
+    deny:['.env','.env.*','*.{crt,pem,token,db,sqlite,sqlite3,sqlite3-journal}','**/.git/**','**/screenshots/**','**/.venv/**','**/focus/**','**/test-results/**']
   } },
   build: { outDir: mode === 'extension' ? 'dist-extension' : 'dist' },
   plugins: [engine(), react(), tailwind(), {

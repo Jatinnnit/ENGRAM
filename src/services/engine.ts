@@ -23,10 +23,10 @@ export async function migrationRows(rows:Session[], raw:string|null) {
   }))
 }
 
-async function call<T>(path:string, body?:unknown, method=body?'POST':'GET', signal?:AbortSignal):Promise<T> {
+export async function call<T>(path:string, body?:unknown, method=body?'POST':'GET', signal?:AbortSignal):Promise<T> {
   if (!localDev) throw Error('Browser-only mode')
   const response = await fetch('/engine/'+path,{
-    method, headers:{'X-Engram-Request':'1','Content-Type':'application/json'},
+    method, keepalive:path.endsWith('/stop'), headers:{'X-Engram-Request':'1','Content-Type':'application/json'},
     body:body===undefined?undefined:JSON.stringify(body),
     signal: signal ? AbortSignal.any([signal,AbortSignal.timeout(90000)]) : AbortSignal.timeout(method==='GET'?5000:90000)
   })

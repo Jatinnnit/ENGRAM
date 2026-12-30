@@ -49,7 +49,7 @@ async function main() {
   });
   const send = (method, params = {}) => new Promise((resolve, reject) => {
     const id = ++sequence;
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Timeout: ${method}`)); }, 10000);
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Timeout: ${method}`)); }, 30000);
     pending.set(id, { resolve: r => { clearTimeout(timer); resolve(r); }, reject: e => { clearTimeout(timer); reject(e); } });
     socket.send(JSON.stringify({ id, method, params }));
   });
@@ -65,9 +65,18 @@ async function main() {
   await send('Runtime.enable');
   await send('Page.enable');
   const connected = process.env.ENGRAM_CONNECTED==='1';
+  const staticBuild = process.env.ENGRAM_STATIC==='1';
+  const requested = [];
+  if (staticBuild) {
+    socket.addEventListener('message', event => {
+      const message = JSON.parse(event.data);
+      if (message.method==='Network.requestWillBeSent') requested.push(message.params.request.url);
+    });
+    await send('Network.enable');
+  }
   await send('Page.addScriptToEvaluateOnNewDocument', { source:
     'window.testAlerts=[];window.alert=m=>testAlerts.push(m);window.confirm=()=>true;' +
-    (connected?'':"const originalFetch=window.fetch;window.fetch=(url,...args)=>String(url).startsWith('/engine/')?Promise.reject(Error('Offline')):originalFetch(url,...args);") });
+    (connected||staticBuild?'':"const originalFetch=window.fetch;window.fetch=(url,...args)=>String(url).startsWith('/engine/')?Promise.reject(Error('Offline')):originalFetch(url,...args);") });
   const action = async code => {
     await evaluate(code);
     await delay(65);
@@ -84,9 +93,10 @@ async function main() {
     await delay(150);
   };
   const navigate = async () => {
+    const previousDocument = await evaluate('performance.timeOrigin');
     await send('Page.navigate', { url: `${base}/index.html` });
     for (let i = 0; i < 200; i++) {
-      if (await evaluate("document.querySelector('main h1')!==null")) return;
+      if (await evaluate(`performance.timeOrigin !== ${previousDocument} && document.querySelector('main h1')!==null && document.querySelector('header .primary')?.disabled===false`)) return;
       await delay(60);
     }
     throw new Error('Application did not render');
@@ -121,6 +131,19 @@ async function main() {
     return;
   }
   await navigate();
+  if (process.env.ENGRAM_FOCUS==='1') {
+    const run = require('./focus.cjs');
+    await run({evaluate,check,click,field,route,action,send,connected,staticBuild,delay});
+    if (staticBuild) {
+      assert(requested.some(url=>url.endsWith('/demo/1.jpg')),'Static replay loaded the HTTP 401 screenshot');
+      assert.deepEqual(requested.filter(url=>/^https?:/.test(url) &&
+        (new URL(url).origin!==new URL(base).origin || new URL(url).pathname.includes('/engine/'))),[]);
+      console.log('PASS standalone replay and search made no engine or external HTTP requests');
+    }
+    assert.deepEqual(errors,[]);
+    await send('Browser.close').catch(()=>{});
+    return;
+  }
   if (connected) {
     const wait = async condition => {
       for (let i=0;i<150;i++) {

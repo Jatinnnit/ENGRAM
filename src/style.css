@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss" source("./");
 
 @font-face {
   font-family: 'Inter Variable';
@@ -225,6 +225,31 @@ dialog::backdrop {background:#050507a8}
 .upload input[type=file] {padding:3px; border:none}
 .upload input::file-selector-button {cursor:pointer; padding:5px; background:var(--elevated); border-radius:6px; margin-right:6px}
 .card small {font-size:12px; color:var(--light)}
+.recording {position:sticky; top:0; z-index:4; display:flex; align-items:center; justify-content:center; gap:12px; padding:12px; flex-wrap:wrap; background:#39261f; border-bottom:1px solid #76432d; font-size:13px}
+.recording strong {display:flex; align-items:center; gap:7px; color:#ff996f}
+.recording button {border:1px solid #85543e; padding:5px 10px; border-radius:7px}
+.recording button:hover {background:#593b30}
+.replay {outline:none; overflow-wrap:anywhere}
+.replay h1 {margin:10px 0}
+.replay-grid {display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:18px; margin-top:20px}
+.replay-grid .box {margin:0; max-width:unset}
+.viewer {min-height:250px; background:#101010; display:grid; place-items:center; border:1px solid var(--border); border-radius:14px}
+.viewer img {max-height:55vh; width:100%; object-fit:contain; border-radius:12px}
+.evidence {max-height:55vh; overflow:auto}
+.transport {display:flex; gap:12px; align-items:center; margin:16px 0; font-variant-numeric:tabular-nums}
+.transport input {flex:1; min-width:30px; accent-color:var(--accent)}
+.filmstrip {position:relative; display:flex; gap:12px; overflow-x:auto; padding:5px 3px 15px; margin-bottom:14px}
+.filmstrip button {flex:0 0 172px; flex-direction:column; padding:8px; border:1px solid var(--border); border-radius:10px; background:var(--surface); font-size:12px}
+.filmstrip img {width:154px; height:78px; object-fit:contain}
+.filmstrip b {color:var(--light)}
+.filmstrip button[aria-current=true] {border-color:var(--accent); background:#39261f}
+.replay .search input {min-width:0}
+@media(max-width:900px) {
+  .replay-grid {grid-template-columns:minmax(0,1fr)}
+  .viewer {min-height:140px}
+  .evidence {max-height:280px}
+  .recording {font-size:12px; gap:7px}
+}
 @media(max-width:800px) {
   .hero {display:block}
   .hero-evidence {width:100%; margin-top:18px}

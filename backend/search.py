@@ -5,7 +5,7 @@ import numpy as np
 SKIP = set("where was i having trouble with the my a an is to in find show me unable issue what did it were of for on studying".split())
 ERROR = re.compile(
     r"Traceback \(most recent call last\):|ModuleNotFoundError[^\n]*|"
-    r"\b(?:HTTP\s*)?(?:401|404|500)\b[^\n]*|"
+    r"\b(?:HTTP\s*(?:401|404|500)(?!\d)|(?:401|404|500)\b)[^\n]*|"
     r"(?:connection refused|ECONNREFUSED|could not connect to (?:server|database)|"
     r"database connection (?:failed|error)|(?:Type|Reference|Syntax|Range|Uncaught)Error:)[^\n]*",
     re.I
@@ -47,7 +47,8 @@ def rank(query, rows, encoder):
         text = " ".join(s for _, s in parts).lower()
         hits = {word for word in words if word in text}
         exact = hits == words
-        code = any(re.search(r"\b" + item + r"\b", text) for item in codes)
+        code = any(re.search(r"(?<!\d)" + item + r"(?!\d)" if item.isdigit()
+                             else r"\b" + item + r"\b", text) for item in codes)
         similarity = 0.
         index = 0
         if vector is not None and vectors is not None:

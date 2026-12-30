@@ -17,14 +17,22 @@ from .models import Batch, Memory, Picture, Query
 from .embeddings import Encoder
 from .store import Store
 from .vision import Vision, decode
+from .focus import Focus, Start, Frame, Review
+from .search import rank
 
 ORIGIN = "http://127.0.0.1:8765"
 ROOT = Path(os.getenv("ENGRAM_DATA", Path(os.environ["LOCALAPPDATA"]) / "ENGRAM"))
+PUBLIC = Path(__file__).resolve().parents[1] / "public"
 
 
 def create_app(root=ROOT, token=None, initialize=True):
+    requested_root = Path(os.path.abspath(root))
+    root = requested_root.resolve()
+    if requested_root.is_relative_to(PUBLIC) or root.is_relative_to(PUBLIC.resolve()):
+        raise ValueError("ENGRAM_DATA cannot be inside the public assets folder.")
     encoder, vision = Encoder(os.getenv("ENGRAM_EMBEDDINGS", "minilm")), Vision()
     store = Store(root, encoder)
+    focus = Focus(store, vision)
     if token is None:
         path = root / "engine.token"
         token = secrets.token_hex(32)
@@ -46,6 +54,7 @@ def create_app(root=ROOT, token=None, initialize=True):
         try:
             encoder.load()
             store.reindex()
+            focus.reindex()
         except Exception:
             encoder.model = None
             encoder.status = "unavailable"
@@ -61,6 +70,7 @@ def create_app(root=ROOT, token=None, initialize=True):
     app.state.store = store
     app.state.encoder = encoder
     app.state.vision = vision
+    app.state.focus = focus
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -122,7 +132,10 @@ def create_app(root=ROOT, token=None, initialize=True):
 
     @app.delete("/memories")
     def clear():
-        return store.remove()
+        with store.lock:
+            for session in focus.list():
+                focus.remove(session["id"])
+            return store.remove()
 
     @app.post("/search")
     def search(body: Query):
@@ -131,5 +144,47 @@ def create_app(root=ROOT, token=None, initialize=True):
     @app.get("/related/{key}")
     def recover(key: UUID, demo: bool = False):
         return store.recovery(str(key), demo)
+
+    @app.get("/focus")
+    def sessions():
+        return focus.list()
+
+    @app.post("/focus")
+    def start_session(body: Start):
+        if not vision.reader:
+            raise HTTPException(503, "OCR is unavailable.")
+        return focus.start(body)
+
+    @app.post("/focus/{key}/frame")
+    def capture(key: UUID, body: Frame):
+        return focus.capture(str(key),body)
+
+    @app.post("/focus/{key}/stop")
+    def stop(key: UUID):
+        return focus.stop(str(key))
+
+    @app.post("/focus/{key}/retain")
+    def retain(key: UUID, body: Review):
+        return focus.retain(str(key),body)
+
+    @app.delete("/focus/{key}")
+    def discard(key: UUID):
+        return focus.remove(str(key))
+
+    @app.delete("/focus/{key}/{frame}")
+    def remove_frame(key: UUID, frame: UUID):
+        return focus.remove(str(key),str(frame))
+
+    @app.get("/capture/{key}")
+    def picture(key: UUID, thumb: bool = False):
+        return focus.picture(str(key),thumb)
+
+    @app.get("/focus/{key}/related")
+    def related_workspaces(key: UUID):
+        return focus.related(str(key))
+
+    @app.post("/recall")
+    def recall(body: Query):
+        return rank(body.query,store.index(body.demo)+focus.index(body.demo),encoder)
 
     return app

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "0",
+    "offset": 0,
+    "ocr": "Developerworkspace\nSyntheticdemo\nAuthentication documentation\nSign-in flow\nSend the session cookie with the callback request.",
+    "errors": [],
+    "bytes": 52410,
+    "ms": 6833
+  },
+  {
+    "id": "1",
+    "offset": 15000,
+    "ocr": "Developer workspace\nSynthetic demo\nNetwork inspector\nGET /auth/callback\nHTTP401Unauthorized",
+    "errors": ["HTTP401Unauthorized"],
+    "bytes": 45537,
+    "ms": 4333
+  },
+  {
+    "id": "2",
+    "offset": 30000,
+    "ocr": "Developerworkspace\nSynthetic demo\nCookie configuration\nSet-Cookie: session; Path=/; Secure\nCurrent policy: SameSite=Strict",
+    "errors": [],
+    "bytes": 51093,
+    "ms": 4311
+  },
+  {
+    "id": "3",
+    "offset": 45000,
+    "ocr": "Developerworkspace\nSyntheticdemo\nSameSite settings\nSameSite=Lax and SameSite=Strict\nCheck the cross-site redirect and request method.",
+    "errors": [],
+    "bytes": 54781,
+    "ms": 2634
+  },
+  {
+    "id": "4",
+    "offset": 60000,
+    "ocr": "Developerworkspace\nSyntheticdemo\nDebugging notes\nNext action\nInspect the cookie on the callback in DevTools.",
+    "errors": [],
+    "bytes": 47144,
+    "ms": 3004
+  }
+]
