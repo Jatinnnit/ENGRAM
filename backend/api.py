@@ -3,6 +3,8 @@ import logging
 import os
 from pathlib import Path
 import secrets
+from shutil import disk_usage
+from tempfile import TemporaryFile, gettempdir
 from threading import Thread
 from time import perf_counter
 from uuid import UUID
@@ -10,7 +12,9 @@ from uuid import UUID
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 
 from .fixtures import seed
 from .models import Batch, Memory, Picture, Query
@@ -18,6 +22,7 @@ from .embeddings import Encoder
 from .store import Store
 from .vision import Vision, decode
 from .focus import Focus, Start, Frame, Review
+from .portable import DISK_RESERVE, MAX_ARCHIVE, export_session, restore_session
 from .search import rank
 
 ORIGIN = "http://127.0.0.1:8765"
@@ -78,10 +83,15 @@ def create_app(root=ROOT, token=None, initialize=True):
         if (headers.get("host") != "127.0.0.1:8766" or headers.get("origin") != ORIGIN or
                 not secrets.compare_digest(headers.get("x-engram-token", "").encode("latin1"), token_bytes)):
             return JSONResponse({"detail": "Access denied"}, 403)
-        if request.method == "POST" and headers.get("content-type") != "application/json":
-            return JSONResponse({"detail": "Expected JSON"}, 415)
-        if int(headers.get("content-length", 0)) > 32*1024*1024:
+        backup = request.method == "POST" and request.url.path == "/focus/backup"
+        content_type = "application/zip" if backup else "application/json"
+        if request.method == "POST" and headers.get("content-type") != content_type:
+            return JSONResponse({"detail": f"Expected {content_type}"}, 415)
+        length = int(headers.get("content-length", 0))
+        if length > (MAX_ARCHIVE if backup else 32*1024*1024):
             return JSONResponse({"detail": "Request too large"}, 413)
+        if backup and length <= 0:
+            return JSONResponse({"detail": "An archive file is required"}, 411)
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         return response
@@ -154,6 +164,32 @@ def create_app(root=ROOT, token=None, initialize=True):
         if not vision.reader:
             raise HTTPException(503, "OCR is unavailable.")
         return focus.start(body)
+
+    @app.get("/focus/{key}/backup")
+    def download_backup(key: UUID):
+        try:
+            archive = export_session(focus, str(key))
+        except OSError:
+            raise HTTPException(507, "Could not read screenshots or write the Focus Session backup.") from None
+        return StreamingResponse(iter(lambda: archive.read(1024*1024), b""), media_type="application/zip",
+                                 background=BackgroundTask(archive.close))
+
+    @app.post("/focus/backup")
+    async def upload_backup(request: Request):
+        length = int(request.headers["content-length"])
+        if disk_usage(gettempdir()).free < DISK_RESERVE + length:
+            raise HTTPException(507, "Free temporary disk space before importing.")
+        with TemporaryFile() as archive:
+            received = 0
+            async for chunk in request.stream():
+                received += len(chunk)
+                if received > length:
+                    raise HTTPException(413, "Archive exceeds its declared size.")
+                await run_in_threadpool(archive.write, chunk)
+            if received != length:
+                raise HTTPException(422, "Incomplete backup upload.")
+            archive.seek(0)
+            return await run_in_threadpool(restore_session, focus, archive)
 
     @app.post("/focus/{key}/frame")
     def capture(key: UUID, body: Frame):

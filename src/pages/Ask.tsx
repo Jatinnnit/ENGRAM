@@ -106,12 +106,12 @@ export function Ask({library,sessions}:{library:import('../types').Library,sessi
   return <>
     <h1>Ask ENGRAM</h1>
     <p>Search saved evidence by topic, time, errors or next action. {library.sample?'Demo library':'Personal library'} · {fallback||!library.semantic?'Keyword search':'Local semantic search'}</p>
-    {library.sample && <p>The synthetic replay uses bundled screenshots and precomputed OCR.</p>}
+    {library.sample && <p>{library.semantic?'The synthetic replay uses bundled screenshots and precomputed OCR.':'Synthetic screenshots use precomputed OCR. Keyword search runs in this browser.'}</p>}
     <form className="filters" onSubmit={e=>{e.preventDefault();ask(query)}}>
       <div className="search flex-1 min-w-0"><input maxLength={1000} aria-label="Ask ENGRAM" value={query} onChange={e=>setQuery(e.target.value)} placeholder="What errors did I encounter today?"/></div>
       <button className="primary" disabled={busy||!query.trim()}>{busy?'Searching…':'Find evidence'}</button>
     </form>
-    <div className="suggestions">{['What errors did I encounter today?',library.semantic?'What happened before the database error?':'What happened before HTTP 401 in my last session?','Which task should I resume?','Show me my machine learning research.'].map(q=><button key={q} disabled={busy} onClick={()=>ask(q)}>{q}</button>)}</div>
+    <div className="suggestions">{['What errors did I encounter today?',library.sample?'What happened before the database error?':'What happened before HTTP 401 in my last session?','Which task should I resume?','Show me my machine learning research.'].map(q=><button key={q} disabled={busy} onClick={()=>ask(q)}>{q}</button>)}</div>
     {result && <h2 className="mb-4">{result.rows.length?result.label:'Insufficient saved evidence for this question.'}</h2>}
     {result?.rows.map(r=><section className="box stack" key={r.id}>
       <small>{stamp(r.time)} · {r.session?'Focus capture':'Workspace'}</small>

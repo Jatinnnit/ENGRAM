@@ -1,7 +1,7 @@
 // Uses only a synthetic canvas stream and a disposable engine database.
 module.exports = async ({evaluate,check,click,field,route,action,send,connected,staticBuild,delay})=>{
-  const wait = async condition=>{
-    for(let i=0;i<160;i++){
+  const wait = async (condition, attempts=160)=>{
+    for(let i=0;i<attempts;i++){
       if(await evaluate(condition)) return;
       await delay(150);
     }
@@ -13,7 +13,51 @@ module.exports = async ({evaluate,check,click,field,route,action,send,connected,
     await button('Find evidence');
     await wait("!!document.querySelector('main h2') && !document.querySelector('form button').disabled");
   };
-  if(connected) await wait("document.querySelector('.engine-status')?.textContent.includes('Semantic ready')");
+  if(connected) await wait("document.querySelector('.engine-status')?.textContent.includes('Semantic ready')",600);
+  if (staticBuild) {
+    await check('standalone onboarding offers five actions',
+      "document.querySelectorAll('[aria-labelledby=demo-guide] button:not(.icon),[aria-labelledby=demo-guide] a').length===5");
+    await button('Inspect screenshot evidence');
+    await wait("document.querySelector('dialog img')?.naturalWidth>0");
+    await check('standalone evidence discloses precomputed OCR',"document.querySelector('dialog').textContent.includes('Precomputed OCR')");
+    await click('dialog [aria-label=Close]');
+    await button('Review and resume a workspace');
+    await check('onboarding can resume approved resources',"document.querySelector('dialog .primary').textContent.includes('Resume workspace')");
+    await click('dialog [aria-label=Close]');
+    await button('Find a forgotten memory');
+    await check('onboarding pre-fills a searchable example',"document.querySelector('input[aria-label=\"Search memories\"]').value==='database connection'");
+    await click('aside a[href="#/"]');
+    await click('[aria-labelledby=demo-guide] a[href="#/focus?id=demo"]');
+    await wait("document.querySelector('.viewer img')?.naturalWidth>0");
+    await send('Page.reload');
+    await wait("document.querySelector('.viewer img')?.naturalWidth>0");
+    await check('standalone replay hash survives a full reload',"document.querySelector('main h1').textContent==='Authentication and cookies'");
+    await click('aside a[href="#/"]');
+    await click('[aria-labelledby=demo-guide] a[href="#/ask"]');
+    await check('onboarding opens Ask ENGRAM',"document.querySelector('main h1').textContent==='Ask ENGRAM'");
+    await route('/search');
+    for (const [query,title] of [['HTTP 401','Authentication failure'],['No module named pandas','Python dependency'],
+      ['Connection refused','Database connection'],['TypeError','React rendering'],['confusion matrix','Classification evaluation']]) {
+      await field('input[aria-label="Search memories"]',query);
+      await action(`[...document.querySelectorAll('article h2 button')].find(b=>b.textContent===${JSON.stringify(title)}).click()`);
+      await wait("document.querySelector('dialog img')?.naturalWidth>0");
+      await check('standalone synthetic fixture '+title,"document.querySelector('dialog').textContent.includes('Precomputed OCR')");
+      await click('dialog [aria-label=Close]');
+    }
+    for (const [path,title] of [['/workspaces','Workspaces'],['/timeline','Timeline'],['/graph','Memory Graph'],
+      ['/focus','Focus Sessions'],['/ask','Ask ENGRAM'],['/privacy','Privacy'],['/settings','Settings']]) {
+      await click(`aside a[href="#${path}"]`);
+      await check('navigation '+title,`document.querySelector('main h1').textContent===${JSON.stringify(title)}`);
+    }
+    await click('aside a[href="#/"]');
+    await click('[aria-label="Dismiss demo guide"]');
+    await send('Page.reload');
+    await wait("document.querySelector('main h1')?.textContent.startsWith('Good')");
+    await check('onboarding dismissal persists', "!document.getElementById('demo-guide') && localStorage.getItem('engram.guideDismissed')==='1'");
+    await click('header .mode');
+    await check('standalone personal library excludes demo workspaces',"document.querySelector('.empty')?.textContent.includes('Your personal library is empty')");
+    await click('header .mode');
+  }
   await route('/focus');
   await check('capture availability matches engine',`document.querySelector('main .primary').disabled===${!connected}`);
   await button('Replay session');
@@ -72,8 +116,12 @@ module.exports = async ({evaluate,check,click,field,route,action,send,connected,
       if (query.includes('signing in')) {
         await check('sign-in query has reviewable login evidence',"document.querySelector('main section')?.textContent.includes('401')");
       }
-      if (query.includes('seismometer') || (staticBuild && query.includes('database'))) {
+      if (query.includes('seismometer')) {
         await check('insufficient evidence on unsupported query',"document.querySelectorAll('main section').length===0 && document.querySelector('main h2').textContent.includes('Insufficient')");
+      }
+      if (query.includes('database')) {
+        await check('database query opens the preceding memory and reference',
+          "document.querySelectorAll('main section').length===2 && document.querySelectorAll('main section h2')[1].textContent==='Database connection'");
       }
       const results=await evaluate(`({
         label:document.querySelector('main h2').textContent,
@@ -139,6 +187,39 @@ module.exports = async ({evaluate,check,click,field,route,action,send,connected,
   await check('personal Ask only returns retained personal evidence',
     "document.querySelectorAll('main section').length===1 && document.querySelector('main section').textContent.includes('Review cookies')");
   await click('main section a');
+  const retainedUrl=await evaluate('location.hash.slice(1)');
+  await route('/privacy');
+  await evaluate(`{
+    const anchorClick=HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click=function(){
+      if (this.download.startsWith('engram-focus-')) {
+        window.focusBackup=fetch(this.href).then(response=>response.blob());
+      } else anchorClick.call(this);
+    };
+  }`);
+  await click('[aria-label="Export Synthetic focus test ZIP"]');
+  await wait("!!window.focusBackup");
+  await check('Privacy downloads a Focus ZIP',"focusBackup.then(blob=>blob.type==='application/zip' && blob.size>0)");
+  await route(retainedUrl);
+  await button('Delete session');
+  await wait("!document.querySelector('.replay')");
+  await route('/privacy');
+  const restore = ()=>action(`focusBackup.then(blob=>{
+    const files=new DataTransfer();
+    files.items.add(new File([blob],'focus.zip',{type:'application/zip'}));
+    const input=document.querySelector('input[accept=".zip,application/zip"]');
+    input.files=files.files;
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+  })`);
+  await restore();
+  await wait("document.querySelector('main').textContent.includes('Focus Session restored.')");
+  await restore();
+  await wait("document.querySelector('main').textContent.includes('This Focus Session is already in your library.')");
+  await check('Privacy restores a session once',"document.querySelectorAll('[aria-label=\"Export Synthetic focus test ZIP\"]').length===1");
+  await route(retainedUrl);
+  await wait("document.querySelector('.viewer img')?.naturalWidth>0");
+  await check('restored session replays screenshot, OCR and action',
+    "document.querySelector('.evidence').textContent.includes('Cookie configuration') && document.querySelector('.replay').textContent.includes('Review cookies')");
   await button('Delete session');
   await wait("!document.querySelector('.replay')");
   await start();

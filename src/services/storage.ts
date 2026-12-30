@@ -29,6 +29,7 @@ export function parse(raw: string): Session[] {
 }
 
 const prefKey = 'engram.preferences'
+const guideKey = 'engram.guideDismissed'
 export const storage = {
   read() {
     try {
@@ -47,6 +48,7 @@ export const storage = {
   clear() {
     localStorage.removeItem('engram')
     localStorage.removeItem(prefKey)
+    localStorage.removeItem(guideKey)
   },
   preferences(): Preferences {
     try {
@@ -58,6 +60,12 @@ export const storage = {
   },
   setPreferences(p: Preferences) {
     localStorage.setItem(prefKey, JSON.stringify(p))
+  },
+  guideDismissed() {
+    try { return localStorage.getItem(guideKey)==='1' } catch { return false }
+  },
+  dismissGuide() {
+    try { localStorage.setItem(guideKey,'1') } catch { /* Dismiss for the current visit. */ }
   },
   bytes() {
     try {

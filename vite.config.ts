@@ -28,7 +28,9 @@ function engine(): Plugin {
         }
         const proxy = request({
           hostname:'127.0.0.1', port:8766, path:req.url, method:req.method,
-          headers:{origin, 'x-engram-token':token, 'content-type':'application/json',
+          headers:{origin, 'x-engram-token':token,
+            'content-type':req.method==='POST' && req.url==='/focus/backup'
+              ? req.headers['content-type'] ?? 'application/octet-stream' : 'application/json',
             'content-length':req.headers['content-length'] || '0'}
         }, response=>{
           res.writeHead(response.statusCode!, {'content-type':response.headers['content-type'] ?? 'application/json','cache-control':'no-store'})
@@ -45,7 +47,7 @@ export default defineConfig(({mode}) => ({
   base: './',
   server: { host: '127.0.0.1', port: 8765, strictPort: true, cors: false,
     watch:{ignored:['**/backend/.venv/**','**/test-results/**','**/backend/__pycache__/**']}, fs:{
-    deny:['.env','.env.*','*.{crt,pem,token,db,sqlite,sqlite3,sqlite3-journal}','**/.git/**','**/screenshots/**','**/.venv/**','**/focus/**','**/test-results/**']
+    deny:['.env','.env.*','*.{crt,pem,token,db,sqlite,sqlite3,sqlite3-journal}','engram-focus-*.zip','engram-sessions*.json','**/.git/**','**/screenshots/**','**/.venv/**','**/focus/**','**/test-results/**']
   } },
   build: { outDir: mode === 'extension' ? 'dist-extension' : 'dist' },
   plugins: [engine(), react(), tailwind(), {

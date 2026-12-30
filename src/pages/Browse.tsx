@@ -16,7 +16,7 @@ export function Browse({library,query,search,view,workspace}:{library:Library,qu
   const [oldest,setOldest] = useState(false)
   const [date,setDate] = useState('')
   const [host,setHost] = useState('')
-  const [results,setResults] = useState<{query:string,hits:Match[]}>()
+  const [results,setResults] = useState<{query:string,hits?:Match[]}>()
   const [sort,setSort] = useState('relevance')
   const active = library.connected && !!query.trim()
   useEffect(()=>{
@@ -25,14 +25,17 @@ export function Browse({library,query,search,view,workspace}:{library:Library,qu
     const controller = new AbortController()
     const timer = setTimeout(()=>{
       engine.search(query,library.sample,controller.signal).then(hits=>setResults({query,hits})).catch(()=>{
-        if (!controller.signal.aborted) setResults(undefined)
+        if (!controller.signal.aborted) setResults({query})
       })
     },250)
     return ()=>{clearTimeout(timer);controller.abort()}
   },[query,active,library.sample,library.semantic,library.rows.length])
-  const hits = active && results?.query===query ? results.hits : undefined
+  const response = active && results?.query===query ? results : undefined
+  const loading = active && !response
+  const hits = response?.hits
   const byId = new Map(library.rows.map(r=>[r.id,r]))
-  const filtered = hits ? [...hits.flatMap(h=>byId.get(h.id)??[]),...library.rows.filter(r=>!r.id && matches(r,query))] : library.rows.filter(r=>matches(r,query))
+  const indexed = new Set(hits?.map(hit=>hit.id))
+  const filtered = hits ? [...hits.flatMap(h=>byId.get(h.id)??[]),...library.rows.filter(r=>(!r.id || r.precomputed && !indexed.has(r.id)) && matches(r,query))] : library.rows.filter(r=>matches(r,query))
   const rows = filtered.filter(r=>(!date || day(r.time)===date) && (!host || domains([r]).includes(host)))
   if (active && sort!=='relevance') rows.sort((a,b)=>sort==='old'?a.time-b.time:b.time-a.time)
   else if (oldest && !active) rows.reverse()
@@ -58,9 +61,9 @@ export function Browse({library,query,search,view,workspace}:{library:Library,qu
         <button className="icon" aria-label="List view" aria-pressed={layout==='list'} onClick={()=>setLayout('list')}><List size={18}/></button>
       </div>
     </div>
-    <p className="muted mb-4" role="status">{rows.length} {rows.length===1?'workspace':'workspaces'} · {hits && library.semantic?'Semantic + keyword search':'Keyword search'}</p>
+    <p className="muted mb-4" role="status">{loading?'Searching local index…':`${rows.length} ${rows.length===1?'workspace':'workspaces'} · ${hits && library.semantic?'Semantic + keyword search':response && !hits?'Local search unavailable · Keyword search':'Keyword search'}`}</p>
     {rows.length ? <div className={'cards '+layout}>{rows.map((row,i)=><Card key={row.id??i} library={library} row={row} query={query} match={hits?.find(h=>h.id===row.id)}/>)}</div> :
-      <Empty>{query||host||date?<><h2>No matching sessions</h2><button className="secondary" onClick={reset}>Clear search and filters</button></>:<><h2>No workspaces yet</h2><button className="primary" onClick={()=>library.edit()}>Save a workspace</button></>}</Empty>}
+      <Empty>{loading?<h2>Looking for matching memories</h2>:query||host||date?<><h2>No matching sessions</h2><button className="secondary" onClick={reset}>Clear search and filters</button></>:<><h2>No workspaces yet</h2><button className="primary" onClick={()=>library.edit()}>Save a workspace</button></>}</Empty>}
   </>
 }
 

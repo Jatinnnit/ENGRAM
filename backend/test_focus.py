@@ -1,11 +1,14 @@
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
+import json
 from tempfile import TemporaryDirectory
 from threading import Event
 from unittest import TestCase
 from unittest.mock import patch
 from time import perf_counter
 from uuid import uuid4
+from zipfile import ZipFile
 
 from fastapi.testclient import TestClient
 from .api import create_app, ORIGIN
@@ -150,3 +153,53 @@ class FocusTests(TestCase):
         restarted = Focus(self.store,self.focus.vision)
         self.assertEqual(restarted.list()[0]["status"],"review")
         self.assertCountEqual([p.name for p in self.focus.dir.iterdir()],[frame+".jpg",frame+"-thumb.jpg"])
+
+    def test_portable_backup_round_trip(self):
+        url = self.start()
+        self.assertEqual(self.client.get(url+"/backup").status_code,409)
+        for line in ("HTTP 401 Unauthorized","Cookie configuration"):
+            self.client.post(url+"/frame",json=dict(img=picture([line]),time=1)).raise_for_status()
+        self.client.post(url+"/stop",json={}).raise_for_status()
+        expected = self.client.post(url+"/retain",json={"next":"Inspect cookies","urls":["https://example.org"]}).json()
+        images = {path.name:path.read_bytes() for path in self.focus.dir.iterdir()}
+        backup = self.client.get(url+"/backup")
+        backup.raise_for_status()
+        self.assertEqual(backup.headers["content-type"],"application/zip")
+        with ZipFile(BytesIO(backup.content)) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            self.assertEqual((manifest["format"],manifest["version"]),("engram-focus",1))
+            self.assertNotIn("vectors",manifest["session"]["frames"][0])
+            self.assertEqual(len(archive.namelist()),5)
+        self.client.delete(url).raise_for_status()
+
+        def restore(data):
+            return self.client.post("/focus/backup",content=data,headers={"Content-Type":"application/zip"})
+
+        # The first capture is valid. The second fails validation after the first has been written.
+        corrupt = BytesIO()
+        with ZipFile(BytesIO(backup.content)) as original, ZipFile(corrupt,"w") as changed:
+            for name in original.namelist():
+                if name==f"captures/{expected['frames'][1]['id']}.jpg":
+                    changed.writestr(name,b"invalid JPEG")
+                else:
+                    changed.writestr(name,original.read(name))
+        self.assertEqual(restore(corrupt.getvalue()).status_code,422)
+        self.assertFalse(self.focus.list())
+        self.assertFalse(list(self.focus.dir.iterdir()))
+        manifest["version"] = 2
+        wrong_version = BytesIO()
+        with ZipFile(wrong_version,"w") as changed:
+            changed.writestr("manifest.json",json.dumps(manifest))
+        self.assertEqual(restore(wrong_version.getvalue()).status_code,422)
+        self.assertEqual(restore(b"not an archive").status_code,422)
+
+        restored = restore(backup.content)
+        restored.raise_for_status()
+        self.assertEqual(restored.json(),{"imported":True,"session":expected})
+        self.assertEqual({path.name:path.read_bytes() for path in self.focus.dir.iterdir()},images)
+        self.assertTrue(all(vectors is not None for _,vectors in self.focus.index(False)))
+        duplicate = restore(backup.content)
+        duplicate.raise_for_status()
+        self.assertFalse(duplicate.json()["imported"])
+        self.assertEqual(len(self.focus.list()),1)
+        self.assertNotIn(expected["id"],[item["id"] for item,_ in self.focus.index(True)])

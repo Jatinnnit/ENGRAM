@@ -4,6 +4,7 @@ from pathlib import Path
 from time import time
 from uuid import NAMESPACE_URL, uuid5
 import base64
+import json
 
 from PIL import Image, ImageDraw, ImageFont
 from .models import Memory
@@ -43,3 +44,29 @@ def seed(store, vision):
         text = vision.extract(decode(img))
         store.save([Memory(id=str(uuid5(NAMESPACE_URL,url)), title=title, time=int(time()*1000)-i*3600000,
                            img=img, ocr=text, urls=[url])], demo=True)
+
+
+def export_demo():
+    """Generate only public synthetic assets. Run with python -m backend.fixtures."""
+    from .search import errors
+    from .vision import Vision, decode, jpeg
+
+    project = Path(__file__).resolve().parents[1]
+    assets = project / "public" / "demo"
+    assets.mkdir(parents=True, exist_ok=True)
+    vision = Vision()
+    vision.load()
+    rows = []
+    for i, (title, url, lines) in enumerate(SCREENS):
+        image = decode(picture(lines))
+        name = f"workspace-{i}.jpg"
+        (assets / name).write_bytes(jpeg(image))
+        row = dict(id=str(uuid5(NAMESPACE_URL,url)), title=title, urls=[url],
+                   ocr=vision.extract(image), note="", next="", tags=[])
+        rows.append(dict(row, errors=errors(row), asset=name))
+    (project / "src/services/demoWorkspaces.json").write_text(
+        json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
+
+
+if __name__ == "__main__":
+    export_demo()

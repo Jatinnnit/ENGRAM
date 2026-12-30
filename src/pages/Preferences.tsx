@@ -1,18 +1,39 @@
 import { useState } from 'react'
 import { Download, ShieldCheck, Upload } from 'lucide-react'
 import { parse, storage } from '../services/storage'
+import { focusApi } from '../services/focus'
 import { stamp } from '../utils/memory'
-import type { Library, Preferences, Session } from '../types'
+import type { FocusSession, Library, Preferences, Session } from '../types'
 
-export function Privacy({library,personal,importRows,clear,blocked,migrate}:{library:Library,personal:Session[],importRows:(rows:Session[])=>void,clear:()=>void,blocked:boolean,migrate?:()=>void}) {
+export function Privacy({library,personal,importRows,clear,blocked,migrate,focusSessions,focusRestored}:{library:Library,personal:Session[],importRows:(rows:Session[])=>void,clear:()=>void,blocked:boolean,migrate?:()=>void,focusSessions:FocusSession[],focusRestored:(session:FocusSession)=>void}) {
   const [message,setMessage] = useState('')
+  const [focusBusy,setFocusBusy] = useState(false)
+  const [focusStatus,setFocusStatus] = useState('')
+  const [focusError,setFocusError] = useState('')
   const bytes = library.connected ? JSON.stringify(personal).length : storage.bytes()
-  function download() {
+  const completed = focusSessions.filter(session=>session.status!=='active')
+  function downloadFile(name:string, data:Blob) {
     const link = document.createElement('a')
-    link.download = 'engram-sessions.json'
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(personal,null,2)],{type:'application/json'}))
+    link.download = name
+    link.href = URL.createObjectURL(data)
     link.click()
     setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+  }
+  async function transferFocus(operation:()=>Promise<string>) {
+    setFocusBusy(true)
+    setFocusError('')
+    setFocusStatus('')
+    try { setFocusStatus(await operation()) }
+    catch (error) { setFocusError(error instanceof Error?error.message:String(error)) }
+    finally { setFocusBusy(false) }
+  }
+  function restoreFocus(file:File) {
+    if (!confirm('Restore this Focus Session to your personal local library? Existing sessions will be kept.')) return
+    void transferFocus(async()=>{
+      const {session,imported} = await focusApi.restore(file)
+      if (imported) focusRestored(session)
+      return imported?'Focus Session restored.':'This Focus Session is already in your library.'
+    })
   }
   async function upload(file:File) {
     try {
@@ -31,16 +52,39 @@ export function Privacy({library,personal,importRows,clear,blocked,migrate}:{lib
       <p>{library.connected?'The local engine stores workspaces and screenshots in %LOCALAPPDATA%\\ENGRAM. Preferences stay in your browser.':'Notes, URLs, snapshots and preferences live in this browser profile. The extension and each website have separate storage. Clearing site data removes the browser library. Large snapshots can fill the browser quota.'} Personal data and exports are unencrypted.</p>
       {migrate && <button className="primary" disabled={blocked} onClick={migrate}>Move browser sessions to local engine</button>}
       <div className="flex flex-wrap gap-3">
-        <button className="secondary" disabled={blocked} onClick={download}><Download size={16}/>Export JSON</button>
+        <button className="secondary" disabled={blocked} onClick={()=>downloadFile('engram-sessions.json',new Blob([JSON.stringify(personal,null,2)],{type:'application/json'}))}><Download size={16}/>Export JSON</button>
         <button className="secondary" disabled={blocked} onClick={()=>document.getElementById('import')?.click()}><Upload size={16}/>Import JSON</button>
         <input hidden type="file" id="import" accept=".json,application/json" onChange={e=>{
           const file = e.target.files?.[0]
           e.target.value = ''
           if(file) upload(file)
         }}/>
-        <button className="danger" onClick={clear}>Clear all personal data</button>
+        <button className="danger" disabled={focusBusy} onClick={clear}>Clear all personal data</button>
       </div>
       {message && <p role="alert">{message}</p>}
+    </section>
+    <section className="box stack">
+      <h2>Focus Session backups</h2>
+      {library.connected?<>
+        <p>Each ZIP contains one completed session, its screenshots and extracted text. Keep backups private.</p>
+        <label>Restore Focus Session backup
+          <input type="file" accept=".zip,application/zip" disabled={blocked||focusBusy} onChange={e=>{
+            const file=e.target.files?.[0]
+            e.target.value=''
+            if (file) restoreFocus(file)
+          }}/>
+        </label>
+        {!completed.length && <p>No completed Focus Sessions to back up.</p>}
+        {completed.map(session=><div className="flex flex-wrap items-center justify-between gap-3" key={session.id}>
+          <span>{session.title} · {stamp(session.start)}</span>
+          <button className="secondary" disabled={blocked||focusBusy} aria-label={'Export '+session.title+' ZIP'} onClick={()=>void transferFocus(async()=>{
+            downloadFile('engram-focus-'+session.id+'.zip',await focusApi.backup(session.id))
+            return 'Focus Session backup downloaded.'
+          })}><Download size={16}/>Export ZIP</button>
+        </div>)}
+      </>:<p>Connect the local engine to back up or restore Focus Sessions.</p>}
+      {(focusBusy || focusStatus) && <p role="status">{focusBusy?'Transferring Focus Session backup…':focusStatus}</p>}
+      {focusError && <p role="alert">{focusError}</p>}
     </section>
     <section className="box stack"><h2>Screen capture</h2><p>Choose Capture one frame while saving a workspace, then select a safe tab or window in the browser chooser. Sharing stops after one frame. Remove the preview before saving to discard it. Check your browser and OS screen sharing settings if capture fails.</p></section>
     <section className="box stack"><h2>Personal workspaces</h2>

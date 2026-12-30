@@ -1,4 +1,11 @@
 import type { Session } from '../types'
+import fixtures from './demoWorkspaces.json'
+
+const demoTime = Date.now()
+const demoDay = new Date(demoTime).setHours(0,0,0,0)
+export const ocrSamples: Session[] = fixtures.map(({asset,...row},i)=>({
+  ...row, img:'./demo/'+asset, time:Math.min(demoTime,Math.max(demoDay+4-i,demoTime-(i+1)*300000)), precomputed:true
+}))
 
 const mdn = 'https://developer.mozilla.org/en-US/docs/Web/'
 const http = mdn + 'HTTP/Reference/'

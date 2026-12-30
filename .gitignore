@@ -44,6 +44,7 @@ models-cache/
 .npmrc
 
 # Personal memory, captures, browser profiles and local databases
+engram-sessions*.json
 data/
 memory/
 memories/
@@ -68,6 +69,7 @@ browser-profiles/
 logs/
 
 # Build output and local artifacts
+.vercel/
 dist/
 dist-extension/
 build/

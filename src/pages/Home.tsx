@@ -1,7 +1,9 @@
-import { ArrowRight, ArrowUpRight, CalendarDays, Clock3, Globe, Layers3, Play, Search } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowRight, ArrowUpRight, CalendarDays, Clock3, Globe, Layers3, Play, Search, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Card, Empty, Resources } from '../components/Memory'
 import { day, domains, stamp } from '../utils/memory'
+import { storage } from '../services/storage'
 import type { Library, Session } from '../types'
 
 function Activity({rows}:{rows:Session[]}) {
@@ -23,7 +25,10 @@ function Activity({rows}:{rows:Session[]}) {
 
 export function Home({library,name,search}:{library:Library,name:string,search:(q:string)=>void}) {
   const {rows,review,edit} = library
+  const [guideDismissed,setGuideDismissed] = useState(storage.guideDismissed)
   const latest = rows[0]
+  const demoEvidence = library.sample && rows.find(row=>row.title==='Authentication failure' && row.img)
+  const demoWorkspace = library.sample && rows.find(row=>row.title==='Debug the login error')
   const hour = new Date().getHours()
   return <>
     <h1>Good {hour<12?'morning':hour<17?'afternoon':'evening'}{name?', '+name:''}</h1>
@@ -33,6 +38,20 @@ export function Home({library,name,search}:{library:Library,name:string,search:(
       <kbd>Ctrl K</kbd>
     </div>
     <div className="suggestions"><span>Try</span>{['login error','machine learning','project gallery'].map(q=><button key={q} onClick={()=>search(q)}>{q}</button>)}</div>
+    {demoEvidence && demoWorkspace && !guideDismissed && <section className="box stack" aria-labelledby="demo-guide">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="demo-guide">Try the ENGRAM demo</h2>
+        <button className="icon" aria-label="Dismiss demo guide" onClick={()=>{storage.dismissGuide();setGuideDismissed(true)}}><X size={18}/></button>
+      </div>
+      <p>{library.semantic?'Browse synthetic examples with local semantic search.':'Browse synthetic examples with precomputed OCR and keyword search.'}</p>
+      <div className="flex flex-wrap gap-2">
+        <button className="secondary" onClick={()=>search('database connection')}>Find a forgotten memory</button>
+        <button className="secondary" onClick={()=>review(demoEvidence)}>Inspect screenshot evidence</button>
+        <Link className="secondary" to="/focus?id=demo">Replay a Focus Session</Link>
+        <Link className="secondary" to="/ask">Ask ENGRAM</Link>
+        <button className="secondary" onClick={()=>review(demoWorkspace)}>Review and resume a workspace</button>
+      </div>
+    </section>}
     <h2 className="section-title">Continue where you left off</h2>
     {latest ? <section className="hero">
       <div className="hero-copy">

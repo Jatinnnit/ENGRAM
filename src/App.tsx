@@ -7,7 +7,7 @@ import { Browse, Timeline } from './pages/Browse'
 import { Privacy, Settings } from './pages/Preferences'
 import { Graph } from './pages/Graph'
 import { Panel, Editor, Recovery } from './components/Workspace'
-import { samples } from './services/samples'
+import { ocrSamples, samples } from './services/samples'
 import { storage } from './services/storage'
 import { extension } from './services/browser'
 import { engine, migrationRows } from './services/engine'
@@ -139,8 +139,10 @@ export function App() {
       setError('Could not clear browser storage.')
     }
   }
+  const demoRows = new Map(ocrSamples.map(row=>[row.id,row]))
+  for (const row of remote?.demo??[]) demoRows.set(row.id,row)
   const library:Library = {
-    sample, rows:sample?[...(remote?.demo??[]),...samples].sort((a,b)=>b.time-a.time):personal, remove,
+    sample, rows:sample?[...demoRows.values(),...samples].sort((a,b)=>b.time-a.time):personal, remove,
     connected:local, semantic:local && health?.semantic==='ready',
     review:row=>setDialog({kind:'review',row}),
     edit:row=>setDialog({kind:'edit',row})
@@ -188,7 +190,7 @@ export function App() {
           {page==='/graph' && <Graph library={library} key={String(sample)}/>}
           {page==='/focus' && <Focus recorder={recorder} library={library} personal={personal} available={available}/>}
           {page==='/ask' && <Ask library={library} sessions={recorder.sessions}/>}
-          {page==='/privacy' && <Privacy library={library} personal={personal} blocked={store.blocked || pending} migrate={remote && store.rows.length?migrate:undefined} clear={clear} importRows={async rows=>{
+          {page==='/privacy' && <Privacy library={library} personal={personal} focusSessions={recorder.sessions} focusRestored={recorder.update} blocked={store.blocked || pending} migrate={remote && store.rows.length?migrate:undefined} clear={clear} importRows={async rows=>{
             if (local ? await send(()=>engine.import(rows)) : commit([...rows,...store.rows].sort((a,b)=>b.time-a.time))) setSample(false)
           }}/>}
           {page==='/settings' && <Settings prefs={prefs} save={p=>{

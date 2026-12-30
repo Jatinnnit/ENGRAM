@@ -141,7 +141,7 @@ export function Recovery({row,library}:{row:Session,library:Library}) {
     <div><small>Where you stopped</small><p>{row.note || 'No stopping point saved.'}</p></div>
     <div><small>What to do next</small><p>{row.next || 'No next step saved.'}</p></div>
     {row.img && <img src={row.img} alt="Saved snapshot"/>}
-    {row.ocr && <div><small>Extracted screenshot text</small><p>{row.ocr}</p></div>}
+    {row.ocr && <div><small>{row.precomputed?'Precomputed OCR · Synthetic demo':'Extracted screenshot text'}</small><p>{row.ocr}</p></div>}
     {!!row.errors?.length && <div><small>Detected errors</small>{row.errors.map(error=><p key={error}>{error}</p>)}</div>}
     {!!row.tags?.length && <p>Tags · {row.tags.join(', ')}</p>}
     <div><small>Resources to reopen</small>

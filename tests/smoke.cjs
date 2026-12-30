@@ -66,17 +66,24 @@ async function main() {
   await send('Page.enable');
   const connected = process.env.ENGRAM_CONNECTED==='1';
   const staticBuild = process.env.ENGRAM_STATIC==='1';
+  const liveDisconnect = process.env.ENGRAM_DISCONNECTED==='1';
   const requested = [];
   if (staticBuild) {
     socket.addEventListener('message', event => {
       const message = JSON.parse(event.data);
       if (message.method==='Network.requestWillBeSent') requested.push(message.params.request.url);
+      if (message.method==='Network.responseReceived' && message.params.response.status>=400) {
+        errors.push(`HTTP ${message.params.response.status} ${message.params.response.url}`);
+      }
+      if (message.method==='Runtime.consoleAPICalled' && message.params.type==='error') {
+        errors.push(message.params.args.map(arg=>arg.value??arg.description).join(' '));
+      }
     });
     await send('Network.enable');
   }
   await send('Page.addScriptToEvaluateOnNewDocument', { source:
     'window.testAlerts=[];window.alert=m=>testAlerts.push(m);window.confirm=()=>true;' +
-    (connected||staticBuild?'':"const originalFetch=window.fetch;window.fetch=(url,...args)=>String(url).startsWith('/engine/')?Promise.reject(Error('Offline')):originalFetch(url,...args);") });
+    (connected||staticBuild||liveDisconnect?'':"const originalFetch=window.fetch;window.fetch=(url,...args)=>String(url).startsWith('/engine/')?Promise.reject(Error('Offline')):originalFetch(url,...args);") });
   const action = async code => {
     await evaluate(code);
     await delay(65);
@@ -136,6 +143,7 @@ async function main() {
     await run({evaluate,check,click,field,route,action,send,connected,staticBuild,delay});
     if (staticBuild) {
       assert(requested.some(url=>url.endsWith('/demo/1.jpg')),'Static replay loaded the HTTP 401 screenshot');
+      for (const i of [0,1,2,3,4]) assert(requested.some(url=>url.endsWith('/demo/workspace-'+i+'.jpg')));
       assert.deepEqual(requested.filter(url=>/^https?:/.test(url) &&
         (new URL(url).origin!==new URL(base).origin || new URL(url).pathname.includes('/engine/'))),[]);
       console.log('PASS standalone replay and search made no engine or external HTTP requests');
@@ -145,14 +153,14 @@ async function main() {
     return;
   }
   if (connected) {
-    const wait = async condition => {
-      for (let i=0;i<150;i++) {
+    const wait = async (condition, attempts=150) => {
+      for (let i=0;i<attempts;i++) {
         if (await evaluate(condition)) return;
         await delay(150);
       }
       throw Error('Timed out waiting for '+condition);
     };
-    await wait("document.querySelector('.engine-status')?.textContent.includes('Semantic ready')");
+    await wait("document.querySelector('.engine-status')?.textContent.includes('Semantic ready')",600);
     await check('loopback engine ready', "location.pathname==='/index.html' && document.querySelector('.engine-status').textContent.includes('OCR available')");
     if (await evaluate("document.querySelector('.mode').textContent==='Personal'")) await click('.mode');
     await route('/search');
@@ -162,6 +170,18 @@ async function main() {
     await click(review);
     await check('demo screenshot and detected HTTP error',"document.querySelector('dialog img') && document.querySelector('dialog').textContent.includes('HTTP 401')");
     await click(close);
+    await evaluate(`{
+      window.normalEngineFetch=window.fetch;
+      window.fetch=(url,...args)=>String(url)==='/engine/search'
+        ? new Promise((resolve,reject)=>{window.failEngineSearch=()=>reject(Error('Search unavailable'));})
+        : normalEngineFetch(url,...args);
+    }`);
+    await field(find,'Connection refused');
+    await wait("typeof window.failEngineSearch==='function'");
+    await check('search reports loading while the engine is pending',"document.querySelector('main [role=status]').textContent.includes('Searching local index')");
+    await action('failEngineSearch(); window.fetch=normalEngineFetch;');
+    await wait("document.querySelector('main [role=status]').textContent.includes('Local search unavailable')");
+    await check('search failure preserves keyword results',"document.querySelector('article h2')?.textContent==='Database connection'");
     await click(create);
     await action(`(async()=>{
       const canvas=document.createElement('canvas');
@@ -235,10 +255,10 @@ async function main() {
   }
   await send('Emulation.clearDeviceMetricsOverride');
   await route('/search');
-  await check('sample library renders 12 sessions',"document.querySelectorAll('article').length===12");
+  await check('sample library renders 17 workspaces',"document.querySelectorAll('article').length===17");
   await field(find,'cookie login');
-  await check('keyword search matches all terms and highlights safely',"document.querySelectorAll('article').length===1 && document.querySelectorAll('mark').length>=2");
-  await click(review);
+  await check('keyword search matches all terms and highlights safely',"document.querySelectorAll('article').length===2 && document.querySelectorAll('mark').length>=2");
+  await action("[...document.querySelectorAll('article h2 button')].find(b=>b.textContent==='Debug the login error').click()");
   await check('login scenario includes evidence and next action',"document.querySelectorAll('dialog a').length===3 && document.querySelector('dialog').textContent.includes('SameSite')");
   await click(close);
   await field(find,'no-such-memory');
@@ -251,7 +271,7 @@ async function main() {
   await click(close);
   await field('select[aria-label="Domain"]','react.dev');
   await click('[aria-label="List view"]');
-  await check('domain filter and list view',"document.querySelectorAll('.list article').length===2");
+  await check('domain filter and list view',"document.querySelectorAll('.list article').length===3");
   await route('/timeline');
   await click('[aria-label="Previous day"]');
   await check('previous day groups sessions by hour',"document.querySelectorAll('.hour').length===3 && document.querySelectorAll('article').length===3");

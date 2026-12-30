@@ -14,6 +14,21 @@ export const demo:FocusSession = {
 }
 
 export type Config = Pick<FocusSession,'title'|'note'|'duration'|'interval'>
+
+async function backupRequest(path:string, file?:File) {
+  if (!localDev) throw Error('Local engine unavailable.')
+  const response = await fetch('/engine/focus/'+path,{
+    method:file?'POST':'GET', body:file,
+    headers:{'X-Engram-Request':'1',...(file?{'Content-Type':'application/zip'}:{})},
+    signal:AbortSignal.timeout(300000)
+  })
+  if (!response.ok) {
+    const error = await response.json().catch(()=>null)
+    throw Error(error?.detail || 'Could not transfer the Focus Session backup.')
+  }
+  return response
+}
+
 export const focusApi = {
   list:()=>call<FocusSession[]>('focus'),
   start:(config:Config)=>call<FocusSession>('focus',config),
@@ -24,6 +39,12 @@ export const focusApi = {
   removeFrame:(id:string,frame:string)=>call<FocusSession>('focus/'+id+'/'+frame,undefined,'DELETE'),
   related:(id:string)=>call<Pick<Match,'id'|'reason'>[]>('focus/'+id+'/related'),
   recall:(query:string,demo:boolean)=>call<Match[]>('recall',{query,demo}),
+  async backup(id:string) {
+    return (await backupRequest(id+'/backup')).blob()
+  },
+  async restore(file:File):Promise<{session:FocusSession,imported:boolean}> {
+    return (await backupRequest('backup',file)).json()
+  },
   async image(id:string,thumb:boolean,signal:AbortSignal) {
     if (id.startsWith('demo:')) return './demo/'+id.slice(5)+(thumb?'-thumb':'')+'.jpg'
     if (!localDev) throw Error('Local engine unavailable')

@@ -4,6 +4,7 @@ export interface Session {
   tags?: string[]
   errors?: string[]
   status?: string
+  precomputed?: boolean
   title: string
   note: string
   next?: string

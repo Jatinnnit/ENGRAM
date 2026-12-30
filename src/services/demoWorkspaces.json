@@ -1,0 +1,77 @@
+[
+  {
+    "id": "db06af16-860d-5b58-8700-ca37819a743c",
+    "title": "Authentication failure",
+    "urls": [
+      "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/401"
+    ],
+    "ocr": "Sign in to the developer portal\nHTTP 401 Unauthorized\nLogin failed. Session cookie missing.",
+    "note": "",
+    "next": "",
+    "tags": [],
+    "errors": [
+      "HTTP 401 Unauthorized",
+      "401"
+    ],
+    "asset": "workspace-0.jpg"
+  },
+  {
+    "id": "b2e8f11f-732d-587a-9600-8e7b8f663e62",
+    "title": "Python dependency",
+    "urls": [
+      "https://docs.python.org/3/library/exceptions.html"
+    ],
+    "ocr": "Python traceback (most recent call last):\nimportpandas\nModuleNotFoundError: No module named pandas",
+    "note": "",
+    "next": "",
+    "tags": [],
+    "errors": [
+      "traceback (most recent call last):",
+      "ModuleNotFoundError: No module named pandas"
+    ],
+    "asset": "workspace-1.jpg"
+  },
+  {
+    "id": "dc5561f0-fa5d-53b7-95ed-1f1083dcd2a0",
+    "title": "Database connection",
+    "urls": [
+      "https://www.postgresql.org/docs/current/runtime-config-connection.html"
+    ],
+    "ocr": "PostgreSQL connection failed\nConnection refused on localhost:5432\nCould not connect to the database server.",
+    "note": "",
+    "next": "",
+    "tags": [],
+    "errors": [
+      "Connection refused on localhost:5432"
+    ],
+    "asset": "workspace-2.jpg"
+  },
+  {
+    "id": "59f43652-38ca-56b0-b9f8-6497768f2027",
+    "title": "React rendering",
+    "urls": [
+      "https://react.dev/reference/react/Component"
+    ],
+    "ocr": "React rendering\nerror\nTypeError: Cannot read properties of undefined\nat ProductList.render",
+    "note": "",
+    "next": "",
+    "tags": [],
+    "errors": [
+      "TypeError: Cannot read properties of undefined"
+    ],
+    "asset": "workspace-3.jpg"
+  },
+  {
+    "id": "2e22aafe-c4ff-5589-bade-7fdcd483634e",
+    "title": "Classification evaluation",
+    "urls": [
+      "https://scikit-learn.org/stable/modules/model_evaluation.html"
+    ],
+    "ocr": "Machine learning classifier evaluation\nConfusion matrix\nTrue positives: 86\nFalse positives: 14\nRecall: 0.91\nPrecision: 0.86",
+    "note": "",
+    "next": "",
+    "tags": [],
+    "errors": [],
+    "asset": "workspace-4.jpg"
+  }
+]
