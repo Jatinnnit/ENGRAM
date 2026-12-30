@@ -1,5 +1,9 @@
 @echo off
 cd /d "%~dp0"
-start "" "http://127.0.0.1:8765/index.html"
-python -m http.server 8765 --bind 127.0.0.1
+if not exist node_modules\vite call npm ci
+if errorlevel 1 goto failed
+call npm run dev
+if not errorlevel 1 exit /b
+:failed
+echo Check Node.js, npm and port 8765.
 pause

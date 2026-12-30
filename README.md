@@ -2,105 +2,66 @@
 
 **Search your past. Recover your context. Resume your work.**
 
-ENGRAM is a privacy-first digital memory project for Hackmas 2026. Its flagship vision, **Context Resurrection**, is to help people find earlier digital activity, reconstruct interrupted tasks, and resume their working environment with supporting evidence.
+ENGRAM is a local digital memory application for Hackmas 2026. Save a task, the point where you stopped, a next step and the pages you used. **Context Resurrection** brings that information together in a recovery panel so you can choose which tabs to reopen.
 
-The current **v0.1.0 prototype** is a working, dependency-free workspace memory library. It saves task notes and links locally and reopens selected pages. Intelligent activity reconstruction is planned; this prototype does not yet implement AI, OCR, or semantic search.
+## Run on Windows
 
-## Current capabilities
-
-| Capability | Implemented behavior |
-| --- | --- |
-| Workspace sessions | Save a task title, stopping point / next-step note, and HTTP(S) links. Duplicate links are removed. |
-| Search | Match every entered keyword across the title, note, and URLs; case-insensitive substring matching. |
-| Memory library | Timestamped cards, newest/oldest ordering, personal library and three sample sessions. |
-| Review and resume | Review source links and optional snapshot, select links, and reopen them as tabs. |
-| Browser extension | Manifest V3 entry point; list current-window tabs on request and choose URLs to save. Implemented in source; loaded-extension mode is not yet tested. |
-| Optional snapshot | Request screen-sharing consent, capture one JPEG frame, and stop stream tracks in `finally`. Remove the preview before saving if desired. Real capture is not yet tested. |
-| Local persistence | Browser `localStorage`, individual deletion, save-failure warning, and startup recovery warning for unreadable saved data. |
-
-## Planned features
-
-- Consent-based activity capture with explicit controls, exclusions, and retention policies.
-- OCR extraction and natural-language semantic memory search.
-- An interactive activity timeline.
-- Context Resurrection that reconstructs interrupted work beyond reopening URLs.
-- An AI memory assistant with traceable supporting evidence.
-- Stronger privacy controls, export/deletion workflows, and a reviewed storage design.
-- A polished interactive web demo for hackathon judges. The current sample library provides a starting point; nothing has been deployed.
-
-## Run locally on Windows
-
-Prerequisites: Python 3 and a modern Chromium browser. Node is only needed for optional functional checks. There are **no npm packages to install** and no API keys to configure.
+Use Node.js 24 and npm 11. From the project directory, run:
 
 ```powershell
-Set-Location D:\ENGRAM
-python -m http.server 8765 --bind 127.0.0.1
+npm ci
+npm run dev
 ```
 
-Open **http://127.0.0.1:8765/index.html**. Keep the terminal running; Ctrl+C stops the server. `Start.bat` also starts this server and opens the page; refresh if the browser opens before the server is ready. This is a loopback-only development server, not a production deployment. Do not expose it to the network.
+Open [ENGRAM on localhost](http://127.0.0.1:8765/). The Windows launcher `Start.bat` installs dependencies on first launch and starts Vite. Keep the terminal open during use. Press Ctrl+C to stop the server. Use the same hostname and port as Phase 1 to access existing web sessions.
 
-Directly opening `index.html` may work, but localhost is recommended because storage and capture support differ for `file:` origins.
+| Command | Result |
+| --- | --- |
+| `npm run dev` | Local development server on port 8765 |
+| `npm run check` | TypeScript validation |
+| `npm run build` | Type check and static web build in `dist/` |
+| `npm run build:extension` | Manifest V3 build in `dist-extension/` |
+| `npm test` | Browser checks against the running development server |
 
-### Try the web prototype
+Host the contents of `dist/` on a static HTTPS server. Assets use relative paths and routes use URL fragments such as `#/timeline`. The app bundles Inter locally.
 
-1. Select **Sample data**, search for `login error`, and choose **Review & resume**.
-2. Review the documentation links and open selected tabs. Browsers may block multiple popups; individual links remain available.
-3. Choose **Save workspace**, enter a task, a next step, and one public URL per line. Saving requires a task and at least one valid URL without embedded credentials.
-4. Save, search your personal sessions, reload to check persistence, and review the saved context.
-5. Delete disposable sessions when finished.
+## Judge walkthrough
 
-Screen capture is optional and starts only after clicking **Capture one frame** and approving the browser's sharing chooser. Select only non-sensitive content. There is no background capture loop.
+1. Open **Demo mode** using the library switch in the header. A fresh installation starts with 12 sample workspaces.
+2. Search for **login error** on Home or press Ctrl+K. Select **Debug the login error**.
+3. Read the saved HTTP 401 context and the next action for checking cookie configuration.
+4. Review the three MDN links, deselect any you want to skip and choose **Open selected tabs**. If the browser blocks popups, use the individual links.
+5. Explore **Timeline** and **Memory Graph** to see when sessions were saved and which sites or resources they share.
+6. Switch to **Personal** or use **Save workspace** to save your own task. Saving from Demo mode opens the personal library.
 
-### Try the extension manually
+## Chrome and Brave extension
 
-1. Open `chrome://extensions` or `brave://extensions`.
-2. Enable Developer mode, choose **Load unpacked**, and select the folder containing `manifest.json`.
-3. Click ENGRAM's extension action to open the library.
-4. Choose **Save workspace → List tabs to choose from**, select public pages, add a task and note, then save.
-5. Review the session and reopen selected pages.
+1. Run `npm run build:extension`.
+2. Open `chrome://extensions` or `brave://extensions`, enable Developer mode and choose **Load unpacked**.
+3. Select the built `dist-extension` directory. Click the ENGRAM extension action to open the library.
+4. In **Save workspace**, choose **List tabs to choose from**. Select the pages you want, add a task and save. Rebuild and reload the extension after source changes.
 
-The extension requests `tabs` permission to list tab titles and URLs. It has no content scripts, host permissions, remote backend, or automatic capture process. Extension storage and localhost storage are separate origins.
+The existing `tabs` permission allows reading the current window's tab titles and URLs on request and reopening selected links. The extension has a separate storage origin from localhost.
 
-## Privacy and limitations
+## Personal data
 
-- Sessions, URLs, notes, and screenshots live unencrypted in the browser profile. No application-managed encryption, authentication, sync, or server database exists.
-- App code makes no analytics or cloud API requests. Opening a saved link contacts its destination normally.
-- URLs can contain tokens in queries, paths, or fragments. Embedded username/password credentials are rejected, but users must still review saved URLs.
-- Clearing site data removes sessions. Changing browser, profile, hostname, port, or switching extension/web mode creates a separate library.
-- Screenshots consume limited local storage. The app reports failed saves; it has no automatic retention or disk storage.
-- Unreadable saved data triggers a warning and sample data. Startup leaves storage unchanged. Saving a new session replaces unreadable data; inspect or back it up first if needed.
-- Resume restores URLs only, not window layout, scroll position, form state, desktop apps, authentication, or unsaved edits.
-- Search is keyword matching. Cards are not a full timeline. Sample timestamps regenerate relative to page load.
-- Extension mode, real capture, normal multi-popup behavior, and other browsers require manual testing.
+The `engram` key holds personal workspaces in browser localStorage. Older records can omit the next step. Preferences live under `engram.preferences`. Demo data comes from bundled examples and stays separate from exports. Search runs locally across titles, notes, next steps and URLs.
+
+Choose **Capture one frame** to request screen sharing. The app captures one JPEG and stops the stream. You can remove the preview before saving. Check links for private tokens and avoid sensitive content. Notes, snapshots and exports are unencrypted. Browser storage quotas vary and clearing site data removes the library.
+
+**Privacy** provides a storage estimate, JSON export, validated import with confirmation, deletion and a full reset. Imports append records. Unreadable stored sessions pause writes until the issue is resolved. Back up the original `engram` value before using the reset.
 
 ## Validation
 
-With the localhost server running and Node 24 available:
+Start the dev server in one terminal and run `npm test` in another. The test uses a disposable headless Chrome or Edge profile, local test links and a synthetic canvas stream. Set `CHROME_PATH` to select a browser executable or `ENGRAM_URL` to test another local server. To check the extension, build it first, set `CHROME_PATH` to a Chromium binary that supports unpacked extensions and set `ENGRAM_EXTENSION=1` before running the same test.
 
-```powershell
-node --check app.js
-node --check open.js
-node tests/smoke.cjs
-```
+## Project layout
 
-The dependency-free smoke script finds installed Chrome or Edge and launches a disposable headless profile. It tests the real web app with synthetic sessions and local URLs, including corrupt-data recovery and storage exhaustion. It does not capture the screen or use your browser profile. Set `CHROME_PATH` for another Chromium executable or `ENGRAM_URL` for another local server address.
+- `src/App.tsx` and `src/main.tsx` handle navigation and library state.
+- `src/pages/` and `src/components/` contain the dashboard, search, timeline, graph, privacy controls and workspace panels.
+- `src/services/` handles persistence, validation, browser APIs and demo data.
+- `src/utils/` and `src/types.ts` define shared memory operations and data shapes.
+- `public/` contains the logo. `manifest.json` and `open.js` define the extension.
+- `tests/smoke.cjs` exercises the browser workflows. `docs/` contains the phase reports.
 
-See [the Phase 1 report](docs/PHASE1_REPORT.md) for the verified environment, results, known gaps, and next steps.
-
-## Repository layout
-
-```text
-ENGRAM/
-├── app.js                  # Session library and interactions
-├── index.html              # Existing UI and styles
-├── manifest.json           # Manifest V3 extension
-├── open.js                 # Extension action service worker
-├── Start.bat               # Windows localhost launcher
-├── tests/smoke.cjs         # Dependency-free browser checks
-├── docs/PHASE1_REPORT.md
-├── .gitattributes
-├── .gitignore
-└── README.md
-```
-
-The original `ENGRAM.zip` is retained locally and ignored. Captures, private memory data, credentials, databases, dependencies, and build artifacts must remain outside version control. Review new fixtures and exports before staging.
+Phase 2 supports keyword retrieval and URL restoration. Semantic search, OCR, a memory assistant and restoration of desktop application state remain future work. See the [Phase 2 report](docs/PHASE2_REPORT.md) for verification and limitations.

@@ -59,6 +59,7 @@ logs/
 
 # Build output and local artifacts
 dist/
+dist-extension/
 build/
 out/
 .cache/

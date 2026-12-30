@@ -1,0 +1,58 @@
+import { ArrowRight, ArrowUpRight, CalendarDays, Clock3, Globe, Layers3, Play, Search } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Card, Empty, Resources } from '../components/Memory'
+import { Layers } from '../components/Layers'
+import { day, domains, stamp } from '../utils/memory'
+import type { Library, Session } from '../types'
+
+function Activity({rows}:{rows:Session[]}) {
+  const days = Array.from({length:7},(_,i)=>{
+    const date = new Date()
+    date.setDate(date.getDate()-6+i)
+    return {label:date.toLocaleDateString('en-US',{weekday:'short'}), value: rows.filter(r=>day(r.time)===day(date.getTime())).length}
+  })
+  const peak = Math.max(1,...days.map(d=>d.value))
+  return <div className="stats">
+    {([[Layers3,'Saved memories',rows.length],[Globe,'Unique websites',domains(rows).length],[CalendarDays,'Activity today',days[6].value]] as const).map(([Icon,label,value])=>
+      <div key={String(label)} className="stat"><span className="stat-icon"><Icon size={19}/></span><div><span className="muted">{String(label)}</span><strong>{String(value)}</strong></div></div>
+    )}
+    <div className="activity"><span className="muted">Last 7 days</span><div className="bars">
+      {days.map(d=><div key={d.label} title={d.label+' · '+d.value+' memories'}><i style={{height:Math.max(3,d.value/peak*32)}}/>{d.label.slice(0,1)}</div>)}
+    </div></div>
+  </div>
+}
+
+export function Home({library,name,search}:{library:Library,name:string,search:(q:string)=>void}) {
+  const {rows,review,edit} = library
+  const latest = rows[0]
+  const hour = new Date().getHours()
+  return <>
+    <h1>Good {hour<12?'morning':hour<17?'afternoon':'evening'}{name?', '+name:''}</h1>
+    <div className="search home-search">
+      <Search size={22}/>
+      <input aria-label="Search memories" placeholder="Search memories, tasks, or websites…" onChange={e=>search(e.target.value)} onKeyDown={e=>{if(e.key==='Enter') search('')}}/>
+      <kbd>Ctrl K</kbd>
+    </div>
+    <div className="suggestions"><span>Try</span>{['login error','machine learning','project gallery'].map(q=><button key={q} onClick={()=>search(q)}>{q}</button>)}</div>
+    <h2 className="section-title">Continue where you left off</h2>
+    {latest ? <section className="hero">
+      <Layers/>
+      <div className="hero-copy">
+        <div className="flex items-center gap-2 text-xs muted"><Clock3 size={14}/>{stamp(latest.time)}</div>
+        <h3>{latest.title}</h3>
+        <p className="line-clamp-2">{latest.note || 'No stopping point saved.'}</p>
+        {latest.next && <div className="next"><ArrowRight size={16}/><span className="line-clamp-2">{latest.next}</span></div>}
+        <Resources row={latest}/>
+        <div className="flex gap-3 flex-wrap mt-5">
+          <button className="primary" onClick={()=>review(latest)}><Play size={16} fill="currentColor"/>Resume workspace</button>
+          <button className="secondary" onClick={()=>review(latest)}>View details<ArrowUpRight size={16}/></button>
+        </div>
+      </div>
+    </section> : <Empty><h2>Your personal library is empty</h2><button className="primary" onClick={()=>edit()}>Save a workspace</button></Empty>}
+    <Activity rows={rows}/>
+    {rows.length>1 && <>
+      <div className="section-title"><h2>Recent memories</h2><Link to="/workspaces">View all <ArrowRight size={15}/></Link></div>
+      <div className="cards">{rows.slice(1,7).map((row,i)=><Card key={i} row={row} library={library}/>)}</div>
+    </>}
+  </>
+}

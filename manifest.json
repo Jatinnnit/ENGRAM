@@ -1,1 +1,8 @@
-{"manifest_version":3,"name":"Engram • Workspace memory","version":"0.1.0","permissions":["tabs"],"action":{"default_title":"Open Engram"},"background":{"service_worker":"open.js"}}
+{
+  "manifest_version": 3,
+  "name": "ENGRAM · Workspace memory",
+  "version": "0.2.0",
+  "permissions": ["tabs"],
+  "action": {"default_title": "Open ENGRAM"},
+  "background": {"service_worker": "open.js"}
+}

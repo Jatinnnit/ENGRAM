@@ -16,14 +16,23 @@ let browser, socket;
 async function main() {
   assert(browserPath, 'Set CHROME_PATH to an installed Chromium browser');
   assert.equal((await fetch(`${base}/index.html`)).status, 200);
+  const extension = process.env.ENGRAM_EXTENSION && path.resolve('dist-extension');
   browser = spawn(browserPath, ['--headless=new', '--remote-debugging-port=0',
+    ...(extension ? ['--load-extension='+extension,'--disable-extensions-except='+extension] : []),
     `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', 'about:blank'],
     { windowsHide: true, stdio: 'ignore' });
   const portFile = path.join(profile, 'DevToolsActivePort');
   for (let i = 0; i < 100 && !fs.existsSync(portFile); i++) await delay(100);
   assert(fs.existsSync(portFile), 'Browser debugging endpoint started');
   const port = fs.readFileSync(portFile, 'utf8').split('\n')[0];
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const getTargets = async () => (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  let targets = await getTargets();
+  if (extension) {
+    for (let i=0;i<50 && !targets.some(t=>t.type==='service_worker');i++) {
+      await delay(100);
+      targets = await getTargets();
+    }
+  }
   socket = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl);
   await once(socket, 'open');
   let sequence = 0;
@@ -57,48 +66,191 @@ async function main() {
   await send('Page.enable');
   await send('Page.addScriptToEvaluateOnNewDocument', { source:
     'window.testAlerts=[];window.alert=m=>testAlerts.push(m);window.confirm=()=>true;' });
+  const action = async code => {
+    await evaluate(code);
+    await delay(65);
+  };
+  const click = selector => action(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const field = (selector,value) => action(`{
+    const el = document.querySelector(${JSON.stringify(selector)});
+    const proto = Object.getPrototypeOf(el);
+    Object.getOwnPropertyDescriptor(proto,'value').set.call(el,${JSON.stringify(value)});
+    el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));
+  }`);
+  const route = async path => {
+    await action(`location.hash = '${path}'`);
+    await delay(150);
+  };
   const navigate = async () => {
     await send('Page.navigate', { url: `${base}/index.html` });
-    for (let i = 0; i < 100; i++) {
-      if (await evaluate("document.querySelector('#cards article')!==null")) return;
-      await delay(50);
+    for (let i = 0; i < 200; i++) {
+      if (await evaluate("document.querySelector('main h1')!==null")) return;
+      await delay(60);
     }
     throw new Error('Application did not render');
   };
-  await navigate();
-  await check('sample library renders three sessions', "document.querySelectorAll('#cards article').length===3 && document.querySelector('#statusline').textContent==='WEB · LOCAL'");
-  await check('keyword search matches all terms', "document.querySelector('#find').value='cookie login';document.querySelector('#find').dispatchEvent(new Event('input'));document.querySelectorAll('#cards article').length===1");
-  await check('search empty state', "document.querySelector('#find').value='no-such-memory';document.querySelector('#find').dispatchEvent(new Event('input'));document.querySelector('#cards').textContent.includes('No matching sessions')");
-  await check('oldest-first ordering', "document.querySelector('#demo').click();document.querySelector('#order').selectedIndex=1;document.querySelector('#order').dispatchEvent(new Event('change'));document.querySelector('#cards h2').textContent==='Design the project gallery'");
-  await check('review opens dialog with source links', "document.querySelector('#cards button').click();document.querySelector('#box').open && document.querySelectorAll('#body a').length===1");
-  await evaluate("document.querySelector('#closebox').click();document.querySelector('#add').click();document.querySelector('#save').click()");
-  await check('required fields rejected', 'testAlerts.length===1 && document.querySelector("#box").open');
-  for (const url of ['javascript:alert(1)', 'https://user:password@example.org']) {
-    await evaluate(`document.querySelector('#task').value='Smoke session';document.querySelector('#links').value=${JSON.stringify(url)};document.querySelector('#save').click()`);
+  const find = 'input[aria-label="Search memories"]';
+  const close = 'dialog [aria-label="Close"]';
+  const save = 'form .primary';
+  const create = 'header .primary';
+  const review = 'article h2 button';
+  if (extension) {
+    const worker = targets.find(t=>t.type==='service_worker' && t.url.endsWith('/open.js'));
+    assert(worker,'Extension worker did not start. Set CHROME_PATH to Chromium with unpacked extension support.');
+    await send('Target.createTarget',{url:base+'/index.html'});
+    await delay(450);
+    await send('Page.navigate',{url:worker.url.replace('/open.js','/index.html')});
+    for (let i=0;i<80 && !await evaluate("!!document.querySelector('header')");i++) await delay(100);
+    assert(await evaluate("!!document.querySelector('header')"),await evaluate("location.href+' '+document.body?.innerText.slice(0,150)")+' '+JSON.stringify(errors));
+    await click(create);
+    await click('dialog .secondary');
+    await check('extension imports a local tab',"!!document.querySelector('input[name=tab]')");
+    await click('input[name=tab]');
+    await field('[name=title]','Extension test');
+    await click(save);
+    await click(review);
+    await click('dialog .primary');
+    await delay(450);
+    assert((await getTargets()).filter(t=>t.url===base+'/index.html').length>=2);
+    console.log('PASS extension reopens selected local tab');
+    assert.deepEqual(errors,[]);
+    await send('Browser.close').catch(()=>{});
+    return;
   }
-  await check('unsafe schemes and embedded credentials rejected', 'testAlerts.length===3 && !localStorage.getItem("engram")');
-  await evaluate(`document.querySelector('#task').value='<img src=x onerror=alert(1)>';document.querySelector('#notes').value='Resume synthetic test';document.querySelector('#links').value=${JSON.stringify(`${base}/index.html?smoke=selected\n${base}/index.html?smoke=unchecked\n${base}/index.html?smoke=selected`)};document.querySelector('#save').click()`);
-  await check('save, deduplication and HTML escaping', "JSON.parse(localStorage.engram)[0].urls.length===2 && document.querySelectorAll('#cards article').length===1 && document.querySelector('#cards h2').textContent==='<img src=x onerror=alert(1)>' && !document.querySelector('#cards h2 img')");
   await navigate();
-  await check('saved session survives reload', "document.querySelectorAll('#cards article').length===1 && document.querySelector('#mine').classList.contains('active')");
-  await evaluate("document.querySelector('#cards button').click();document.querySelectorAll('#body input')[1].checked=false;document.querySelector('#resume').click()");
-  await delay(300);
+  await evaluate('document.fonts.ready');
+  await check('demo mode, local Inter and logo', "document.querySelector('.mode').textContent==='Demo mode' && document.fonts.check('14px Inter Variable') && document.querySelector('.brand img').naturalWidth>0");
+  for (const [width,height] of [[1366,768],[1920,1080],[768,1024],[390,844],[360,740]]) {
+    await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<600});
+    await delay(250);
+    await check('dashboard fits '+width+'x'+height,"document.documentElement.scrollWidth<=innerWidth && document.querySelector('.hero').scrollWidth<=document.querySelector('.hero').clientWidth");
+    if (process.env.ENGRAM_SHOTS) {
+      const shot = await send('Page.captureScreenshot',{format:'png'});
+      fs.writeFileSync(path.join(process.env.ENGRAM_SHOTS,width+'.png'),Buffer.from(shot.data,'base64'));
+    }
+    if (width===390) {
+      await click('[aria-label="Open menu"]');
+      await check('mobile navigation opens',"document.querySelector('aside').offsetWidth>0");
+      await click('aside a[href="#/timeline"]');
+      await check('mobile timeline navigation',"document.querySelector('.hour') && !document.querySelector('aside').offsetWidth && document.documentElement.scrollWidth<=innerWidth");
+      await route('/');
+    }
+  }
+  await send('Emulation.clearDeviceMetricsOverride');
+  await route('/search');
+  await check('sample library renders 12 sessions',"document.querySelectorAll('article').length===12");
+  await field(find,'cookie login');
+  await check('keyword search matches all terms and highlights safely',"document.querySelectorAll('article').length===1 && document.querySelectorAll('mark').length>=2");
+  await click(review);
+  await check('login scenario includes evidence and next action',"document.querySelectorAll('dialog a').length===3 && document.querySelector('dialog').textContent.includes('SameSite')");
+  await click(close);
+  await field(find,'no-such-memory');
+  await check('search empty state',"document.querySelector('.empty').textContent.includes('No matching sessions')");
+  await click('.text-btn');
+  await field('select[aria-label="Sort"]','old');
+  await check('oldest-first ordering',"document.querySelector('article h2').textContent==='Design the project gallery'");
+  await click(review);
+  await check('review opens dialog with source links',"document.querySelector('dialog').open && document.querySelectorAll('dialog a').length===1");
+  await click(close);
+  await field('select[aria-label="Domain"]','react.dev');
+  await click('[aria-label="List view"]');
+  await check('domain filter and list view',"document.querySelectorAll('.list article').length===2");
+  await route('/timeline');
+  await click('[aria-label="Previous day"]');
+  await check('previous day groups sessions by hour',"document.querySelectorAll('.hour').length===3 && document.querySelectorAll('article').length===3");
+  await route('/graph');
+  await action("document.querySelector('.graph [role=button]').dispatchEvent(new MouseEvent('click',{bubbles:true}))");
+  await click('[aria-label="Zoom in"]');
+  await check('graph selection and zoom',"document.querySelector('.graph [aria-pressed=true]') && document.querySelector('.graph svg g').getAttribute('transform').includes('1.2')");
+  await click('[aria-label="Reset view"]');
+  await check('graph reset',"!document.querySelector('.graph [aria-pressed=true]')");
+  await click(create);
+  await evaluate(`navigator.mediaDevices.getDisplayMedia = async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width=128;
+    canvas.height=64;
+    const context=canvas.getContext('2d');
+    window.syntheticStream=canvas.captureStream(12);
+    setTimeout(()=>context.fillRect(0,0,64,64),30);
+    return syntheticStream;
+  }`);
+  await click('dialog .secondary');
+  await delay(400);
+  await check('single synthetic frame captured and stream stopped',"document.querySelector('dialog img')?.src.startsWith('data:image/jpeg;base64,') && syntheticStream.getTracks().every(t=>t.readyState==='ended')");
+  await click('dialog .secondary');
+  await check('snapshot removal',"!document.querySelector('dialog img')");
+  await evaluate("navigator.mediaDevices.getDisplayMedia=async()=>{throw new DOMException('Cancelled','NotAllowedError')}");
+  await click('dialog .secondary');
+  await check('capture cancellation leaves form usable',"document.querySelector('dialog [role=alert]').textContent.includes('cancelled') && !document.querySelector('form .primary').disabled");
+  await click(save);
+  await check('required fields rejected','document.querySelector("dialog [role=alert]") && document.querySelector("dialog").open');
+  await field('[name=title]','Smoke session');
+  for (const url of ['javascript:alert(1)', 'https://user:password@example.org']) {
+    await field('[name=urls]',url);
+    await click(save);
+    await check('unsafe scheme or embedded credentials rejected','document.querySelector("dialog [role=alert]") && !localStorage.getItem("engram")');
+  }
+  await field('[name=title]','<img src=x onerror=alert(1)>');
+  await field('[name=note]','Resume synthetic test');
+  await field('[name=urls]',`${base}/index.html?smoke=selected\n${base}/index.html?smoke=unchecked\n${base}/index.html?smoke=selected`);
+  await click(save);
+  await check('save, deduplication and HTML escaping',"JSON.parse(localStorage.engram)[0].urls.length===2 && document.querySelectorAll('article').length===1 && document.querySelector('article h2').textContent==='<img src=x onerror=alert(1)>' && !document.querySelector('article h2 img')");
+  await navigate();
+  await check('saved session survives reload',"document.querySelector('.mode').textContent==='Personal' && document.querySelector('.hero h3').textContent.includes('onerror')");
+  await click('.hero .primary');
+  await evaluate('window.realOpen=window.open;window.open=()=>null');
+  await click('dialog .primary');
+  await check('blocked popups leave individual links available',"document.querySelector('dialog [role=status]').textContent.includes('blocked') && document.querySelectorAll('dialog a').length===2");
+  await evaluate('window.open=window.realOpen');
+  await click('dialog .resource:nth-of-type(2) input');
+  await click('dialog .primary');
+  await delay(400);
   const opened = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   assert(opened.some(t => t.url === `${base}/index.html?smoke=selected`));
   assert(!opened.some(t => t.url === `${base}/index.html?smoke=unchecked`));
   console.log('PASS reopen only selected tab (local test URL)');
-  await check('delete session updates storage and empty state', "document.querySelector('#closebox').click();document.querySelectorAll('#cards button')[1].click();JSON.parse(localStorage.engram).length===0 && document.querySelector('#cards').textContent.includes('No matching sessions')");
+  await click('dialog .secondary');
+  await field('[name=next]','Inspect callback');
+  await click(save);
+  await check('edit persists next step',"JSON.parse(localStorage.engram)[0].next==='Inspect callback'");
+  await click('article [aria-label="Delete workspace"]');
+  await check('delete session updates storage and empty state',"JSON.parse(localStorage.engram).length===0 && document.querySelector('.empty').textContent.includes('No workspaces yet')");
   for (const raw of ['{broken', '{}', '[{"title":"broken"}]', '[{"title":"bad","note":"","urls":["javascript:alert(1)"],"time":1}]']) {
     await evaluate(`localStorage.engram=${JSON.stringify(raw)}`);
     await navigate();
-    await check('invalid storage recovers without modifying original: ' + raw, `testAlerts.length===1 && localStorage.engram===${JSON.stringify(raw)} && document.querySelectorAll('#cards article').length===3`);
+    await check('invalid storage recovers without modifying original: ' + raw, `document.querySelector('.warning') && localStorage.engram===${JSON.stringify(raw)} && document.querySelector('.mode').textContent==='Demo mode'`);
   }
   await evaluate("localStorage.clear()");
   await navigate();
-  await evaluate("document.querySelector('#add').click();document.querySelector('#task').value='Quota test';document.querySelector('#links').value='https://example.org'");
-  // Fill real storage in this disposable profile, reducing chunks until full.
-  await evaluate("let chunk=1024*1024,n=0;while(chunk>=1){try{localStorage['fill'+n]='x'.repeat(chunk);n++}catch{chunk=Math.floor(chunk/2)}};document.querySelector('#save').click()");
-  await check('storage failure leaves save dialog open', 'testAlerts.some(m=>m.includes("Storage full")) && document.querySelector("#box").open');
+  await click(create);
+  await field('[name=title]','Quota test');
+  await field('[name=urls]','https://example.org');
+  await evaluate("let chunk=1024*1024,n=0;while(chunk>=1){try{localStorage['fill'+n]='x'.repeat(chunk);n++}catch{chunk=Math.floor(chunk/2)}}");
+  await click(save);
+  await check('storage failure leaves save dialog open', 'testAlerts.some(m=>m.includes("Storage full")) && document.querySelector("dialog").open');
+  await evaluate('localStorage.clear()');
+  await click(close);
+  await route('/privacy');
+  const importFile = async raw => action(`{
+    const files = new DataTransfer();
+    files.items.add(new File([${JSON.stringify(raw)}],'test.json'));
+    const input = document.querySelector('#import');
+    input.files=files.files;
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+  }`);
+  await importFile('[{"title":"Unsafe","note":"","urls":["javascript:alert(1)"],"time":1}]');
+  await check('invalid import rejected',"document.querySelector('main [role=alert]') && !localStorage.engram");
+  await importFile(JSON.stringify([{title:'Legacy',note:'Old note',urls:['https://example.org'],time:1}]));
+  await check('legacy import retains original fields',"JSON.parse(localStorage.engram)[0].note==='Old note'");
+  await route('/settings');
+  await field('[name=name]','Demo');
+  await click('[name=reduced]');
+  await click(save);
+  await route('/');
+  await check('settings apply to greeting and motion',"document.querySelector('h1').textContent.includes('Demo') && !!document.querySelector('.reduced')");
+  await route('/privacy');
+  await click('.box .danger');
+  await check('clear removes personal data and preferences',"!localStorage.engram && !localStorage.getItem('engram.preferences')");
   assert.deepEqual(errors, [], 'No uncaught browser exceptions');
   console.log('PASS no uncaught browser exceptions');
   await send('Browser.close').catch(() => {});
