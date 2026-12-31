@@ -1,8 +1,39 @@
 # ENGRAM
 
+### Reproduce a problem without creating a workspace
+
+Paste an error on Home. Try **Missing cookie**, **Expired token** and **Ambiguous** in demo mode. The browser normalizes noisy stack traces locally and shows the evidence for each match. See [all implemented features](docs/FEATURES.md), [measured results and limits](docs/fingerprint-benchmark.md) (47 curated queries), and [where to work next](docs/NEXT.md).
+
+With Node 24, run `npm link --ignore-scripts` once in this checkout to put the local CLI on PATH, or follow the [portable startup guide](docs/portable-start.md). Start the local app, change to your Git project, then run the same command before and after a change.
+
+```sh
+engram run npm test
+```
+
+On Windows use `engram.cmd` if PowerShell blocks npm shims. The wrapper forwards output and exit status. It records a failure and links subsequent runs of the same command from the same working directory. Home → Personal lists local investigations. Expand a run to inspect the command, file names, Node version, commit and results. Only confirm changes after checking what caused the pass. No detected change means no proposed code fix. A saved case can warn about different commits or runtimes seen in later recorded investigations.
+
+The wrapper examines the last 32 KiB of command output, storing recognized diagnostic categories and a digest of a single specific normalized diagnostic when available. A generic error alone cannot identify a fix. It records pre-run Git state, including up to 100 eligible changed paths and file hashes within a 32 MiB budget. Git metadata, filenames and hashes can still be sensitive. Unencrypted command history stays in the local ENGRAM data directory under `runs`. The local Home feed shows the latest 50 investigations and up to 30 runs each. Remove individual histories from Home or clear them in Privacy. CLI history is separate from a confirmed browser case.
+
+Export a reviewed capsule from Debug Memory. Run `engram share reviewed.json` in your project to create a sanitized JSON copy in `.engram/capsules/`. Review before adding to Git. ENGRAM never commits or pushes it. Teammates can import the capsule from their checkout.
+
+The workspace graph uses a force simulation. Drag a node to pull its neighbors, click to focus, or drag the background to pan. Labels without room are hidden until you hover or zoom. Reset restores the initial layout.
+
 ENGRAM is a local digital memory for interrupted work. Save the task, where you stopped, what to do next, and the links or screenshot that explain it. When you return, search the evidence and choose which links to reopen.
 
 Work often spans browser tabs, documentation and error screens. A bookmark preserves an address. ENGRAM also keeps the task and evidence that made it worth saving.
+
+## Debug Memory
+
+Open **Debug Memory** (`/#/debug`) and try **Missing cookie**, **Expired token** and **Status only**. The first two examples rank different investigations for HTTP 401. The last shows why a status code alone is weak evidence. Demo mode contains four fictional cases and a reset button.
+
+1. Switch to **Personal** to keep your own cases. Paste a short error signature, choose **New case**, then record what changed and the observed result. Mark each attempt failed, unverified or resolved. Resolution is user-reported.
+2. During a local Focus Session, ENGRAM compares incoming OCR with personal cases and shows matching evidence in the app. From replay, use **Check in Debug Memory** to review a capture before creating a case. Review copied text for private details. Deleting a session does not delete independently saved case text.
+3. **View graph** connects attempts to their results. **Debugging Time Machine** highlights word differences between recorded messages or between two captures in Focus replay. Differences do not establish causation.
+4. **Export capsule** lets you edit a copy and exclude attempts. Inspect the JSON before sharing it. Screenshots, local IDs and timestamps are excluded. Secret checks are heuristic. **Import capsule** previews the text and saves a new case in the current library only after confirmation.
+
+Matching uses normalized error text, HTTP status, route and diagnostic words. It runs in the browser without an API key or model. A different message, noisy OCR or a common status can miss a case or return a misleading match. Cases live unencrypted in browser storage, separate from workspace JSON and Focus ZIP backups. Each library supports up to 100 cases with 30 attempts each, subject to browser quota. Capsules are limited to 64 KiB.
+
+Run `node --test tests/incidents.test.mjs` for matcher, persistence and capsule checks. With the local dev server running, use `$env:ENGRAM_DEBUG_TEST='1'; npm.cmd test` in a fresh PowerShell window for the isolated browser suite.
 
 ## Try the standalone demo
 
@@ -94,10 +125,18 @@ The Vercel settings in `vercel.json` select Vite, install with `npm ci`, build w
 
 Run `npm run build` and `npm run build:extension` for build checks. With the development server running, use `npm test` for browser smoke tests. For actual browser OCR and MiniLM verification, see the [Phase 6 report](docs/PHASE6_REPORT.md).
 
+## Where to work next
+
+Start by trying to break `engram run npm test` on a throwaway Git repo before adding features — see the full [validation checklist, fix order, teammate test, and next engineering tasks](docs/NEXT.md). Fix issues in this order: **leaked secrets → broken commands → wrong matches → display issues**.
+
+For a complete overview of what has already been built, see [docs/FEATURES.md](docs/FEATURES.md).
+
 ## Limitations and future scope
 
 - Screen sharing depends on the browser and OS. Focus Session recording and private replay require the Python engine. The standalone web app supports a single screenshot from the browser chooser and English OCR.
+- Command history in Home → Personal currently requires the local Vite development server. The `engram run` CLI records runs locally even with the app closed.
 - OCR and visual change detection can miss small changes or merge words. Background timers and slow processing can reduce capture frequency. Focus capture uses single-flight processing and skips ticks while a frame is in progress.
 - Ask ENGRAM interprets a limited set of query patterns. Its chronology describes saved records and its actions come from saved notes. It uses no generative model.
 - Focus backups are one session per file and require local disk space for transfer and restore. Workspace JSON and Focus ZIP remain separate formats.
-- Future work could evaluate retrieval on a larger consented corpus, broaden native browser coverage, and improve session summaries.
+- Native macOS and Linux launcher execution has not yet been verified on physical machines.
+- Future work should validate the main loop on real repositories, expand the fingerprint benchmark beyond curated fixtures, and improve candidate-review clarity. See [docs/NEXT.md](docs/NEXT.md).
