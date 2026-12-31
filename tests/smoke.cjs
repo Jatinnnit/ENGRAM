@@ -83,6 +83,7 @@ async function main() {
   }
   await send('Page.addScriptToEvaluateOnNewDocument', { source:
     'window.testAlerts=[];window.alert=m=>testAlerts.push(m);window.confirm=()=>true;' +
+    "const actualFetch=window.fetch;window.fetch=(url,...args)=>String(url).startsWith('/command-runs/')?Promise.resolve(Response.json({items:window.runFixtures||[],total:window.runFixtures?.length||0,skipped:0})):actualFetch(url,...args);" +
     (connected||staticBuild||liveDisconnect?'':"const originalFetch=window.fetch;window.fetch=(url,...args)=>String(url).startsWith('/engine/')?Promise.reject(Error('Offline')):originalFetch(url,...args);") });
   const action = async code => {
     await evaluate(code);
@@ -142,6 +143,74 @@ async function main() {
   await navigate();
   if (process.env.ENGRAM_BROWSER_AI==='1') {
     await require('./browser-ai.cjs')({evaluate,check,click,field,route,action,send,socket,delay});
+    assert.deepEqual(errors,[]);
+    await send('Browser.close').catch(()=>{});
+    return;
+  }
+  if (process.env.ENGRAM_DEBUG_TEST==='1') {
+    await field('[aria-label="Paste an error"]','[12:30:05] GET /auth/callback HTTP 401 Unauthorized. Session cookie missing.');
+    await check('Home presents attempts and fix', "document.querySelector('.desk-outcomes')?.innerText.includes('SameSite')");
+    await field('[aria-label="Paste an error"]','HTTP 401 Unauthorized');
+    await check('ambiguous home query abstains',"document.querySelector('.desk-answer')?.innerText.includes('No reliable match') && !document.querySelector('.desk-outcomes')");
+    await action(`window.runFixtures=[{repo:'fixture',repoId:'repo',command:'npm test',id:'fixture-id',status:'candidate',total:2,runs:[
+      {time:1000,exitCode:1,error:'TypeError',duration:500,runtime:'v24',commit:'abc',changedPaths:[]},
+      {time:2000,exitCode:0,error:'',duration:500,runtime:'v24',commit:'def',changedPaths:['index.js']}
+    ]}]`);
+    await click('header .mode');
+    await check('pass remains a candidate', "document.querySelector('.run-card')?.innerText.includes('Candidate fix')");
+    await click('.run-card .text-btn');
+    await check('reject saves no fix', "document.querySelector('.run-card').innerText.includes('No fix saved') && !localStorage.getItem('engram.incidents.v1.personal')");
+    await click('.run-card .text-btn');
+    await click('.run-card input');
+    await click('.run-card .secondary');
+    await check('explicit confirmation creates case', "document.querySelector('.run-card')?.innerText.includes('View saved case')");
+    await click('header .mode');
+    await route('/debug');
+    const button = text => action(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(text)}).click()`);
+    await button('Status only');
+    await check('ambiguous HTTP status', "document.querySelectorAll('.dm-results .caution').length===2 && !document.querySelector('.dm-results .strong')");
+    await button('Missing cookie');
+    await check('cookie case ranked first', "document.querySelector('.dm-details h2').textContent.includes('cookie')");
+    await button('New case');
+    await field('[name=title]','Replay test');
+    await field('[name=error]','ExampleError: test fixture');
+    await button('Add attempt');
+    await field('.dm-step input','Rebuilt project');
+    await field('.dm-step select','resolved');
+    await field('.dm-step textarea','Passed 5 tests');
+    await button('Save case');
+    await check('record confirmed attempt', "document.querySelector('.dm-fix')?.innerText.includes('Passed 5 tests')");
+    await navigate();
+    await click('header .mode');
+    await route('/debug');
+    await check('case survives reload', "document.querySelector('.dm-details h2').textContent==='Replay test'");
+    await click('header .mode');
+    await check('demo kept separate', "document.querySelector('.dm-details h2')?.textContent==='fixture · npm test' && !document.querySelector('.dm-list').innerText.includes('Replay test')");
+    await button('Import capsule');
+    await action(`{
+      const input=document.querySelector('.capsule input[type=file]');
+      const data=new DataTransfer();
+      const capsule={version:1,title:'Shared test',error:'ExampleError: user fixture',context:'',tags:[],attempts:[],fix:'',verification:''};
+      data.items.add(new File([JSON.stringify(capsule)],'case.json',{type:'application/json'}));
+      input.files=data.files;
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+    }`);
+    await check('preview imported capsule', "document.querySelector('dialog').innerText.includes('Shared test')");
+    await click('dialog .primary');
+    await check('confirmed import saved', "document.querySelector('.dm-details h2')?.textContent==='Shared test'");
+    await click('header .mode');
+    for (const width of [375,768,1440]) {
+      await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:false});
+      await check('case fits '+width,'document.documentElement.scrollWidth<=innerWidth');
+      await button('View graph');
+      await check('graph fits '+width,'!!document.querySelector(".iv-node") && document.documentElement.scrollWidth<=innerWidth');
+      await click('.iv-node');
+      await check('focus a single branch '+width,"document.querySelectorAll('.iv-map').length===1 && !!document.querySelector('.iv-focused')");
+      await button('Open case');
+    }
+    await route('/focus?id=demo&frame=demo%3A1');
+    await click('.evidence a');
+    await check('replay OCR matches case', "!!document.querySelector('.dm-results .strong')");
     assert.deepEqual(errors,[]);
     await send('Browser.close').catch(()=>{});
     return;
@@ -271,7 +340,8 @@ async function main() {
   await click(close);
   await field(find,'no-such-memory');
   await check('search empty state',"document.querySelector('.empty').textContent.includes('No matching sessions')");
-  await click('.text-btn');
+  await click('.filters .text-btn');
+  for(let i=0;i<50 && !await evaluate("!!document.querySelector('article h2')");i++) await delay(60);
   await field('select[aria-label="Sort"]','old');
   await check('oldest-first ordering',"document.querySelector('article h2').textContent==='Design the project gallery'");
   await click(review);
@@ -300,7 +370,7 @@ async function main() {
     return syntheticStream;
   }`);
   await click('dialog .secondary');
-  await delay(400);
+  for (let i=0;i<60 && !await evaluate("!!document.querySelector('dialog img')");i++) await delay(75);
   await check('single synthetic frame captured and stream stopped',"document.querySelector('dialog img')?.src.startsWith('data:image/jpeg;base64,') && syntheticStream.getTracks().every(t=>t.readyState==='ended')");
   await click('dialog .secondary');
   await check('snapshot removal',"!document.querySelector('dialog img')");

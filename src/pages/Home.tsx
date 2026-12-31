@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Card, Empty, Resources } from '../components/Memory'
 import { day, domains, stamp } from '../utils/memory'
 import { storage } from '../services/storage'
+import { ErrorDesk } from '../components/ErrorDesk'
 import type { Library, Session } from '../types'
 
 function Activity({rows}:{rows:Session[]}) {
@@ -23,7 +24,7 @@ function Activity({rows}:{rows:Session[]}) {
   </div>
 }
 
-export function Home({library,name,search,intelligenceSetup}:{library:Library,name:string,search:(q:string)=>void,intelligenceSetup?:ReactNode}) {
+export function Home({library,name,search,intelligenceSetup,personal}:{library:Library,name:string,search:(q:string)=>void,intelligenceSetup?:ReactNode,personal:()=>void}) {
   const {rows,review,edit} = library
   const [guideDismissed,setGuideDismissed] = useState(storage.guideDismissed)
   const latest = rows[0]
@@ -32,6 +33,7 @@ export function Home({library,name,search,intelligenceSetup}:{library:Library,na
   const hour = new Date().getHours()
   return <>
     <h1>Good {hour<12?'morning':hour<17?'afternoon':'evening'}{name?', '+name:''}</h1>
+    <ErrorDesk sample={library.sample} personal={personal}/>
     <div className="search home-search">
       <Search size={22}/>
       <input aria-label="Search memories" placeholder="Search memories, tasks, or websites…" onChange={e=>search(e.target.value)} onKeyDown={e=>{if(e.key==='Enter') search('')}}/>

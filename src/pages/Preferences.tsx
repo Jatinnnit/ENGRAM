@@ -73,6 +73,7 @@ export function Privacy({library,personal,importRows,clear,blocked,migrate,focus
           e.target.value = ''
           if(file) upload(file)
         }}/>
+        <p>Debug cases live in this browser, separate from workspace and Focus backups. Export individual cases in Debug Memory. Clearing personal data also deletes personal cases here. In the local development app this clears command histories for all projects on this account.</p>
         <button className="danger" disabled={focusBusy} onClick={clear}>Clear all personal data</button>
       </div>
       {message && <p role="alert">{message}</p>}
