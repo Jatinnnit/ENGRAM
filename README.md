@@ -2,7 +2,7 @@
 
 **ENGRAM helps developers remember how they solved a bug and pick up where they left off.** Paste an error to find earlier attempts, see what failed, and review the fix you confirmed last time.
 
-[Try ENGRAM in your browser](https://meet-ramjiyani-10.github.io/engram/) · [Download source ZIP](https://github.com/Jatinnnit/ENGRAM/archive/refs/heads/main.zip) · [Download the 40-second video](https://raw.githubusercontent.com/Jatinnnit/ENGRAM/main/docs/demo/ENGRAM-Hackmas.mp4) · [Feature guide](docs/FEATURES.md)
+[Try ENGRAM in your browser](https://engram-dev.vercel.app/) · [Download source ZIP](https://github.com/Jatinnnit/ENGRAM/archive/refs/heads/main.zip) · [Download the 40-second video](https://raw.githubusercontent.com/Jatinnnit/ENGRAM/main/docs/demo/ENGRAM-Hackmas.mp4) · [Feature guide](docs/FEATURES.md)
 
 ## What is ENGRAM?
 
@@ -14,12 +14,12 @@ You can also save the tabs, notes and screenshots you were using. When you retur
 
 ## Try it in one minute
 
-The [live demo](https://meet-ramjiyani-10.github.io/engram/) includes fictional examples. You don’t need an account, an API key or an installation.
+The [live demo](https://engram-dev.vercel.app/) includes fictional examples. You don’t need an account, an API key or an installation.
 
 1. On **Home**, click **Missing cookie**. Read the failed attempts beside the recorded fix.
 2. Click **Expired token**. Both examples show the same sign-in error code, **401**, but the details point to different causes.
 3. Click **Ambiguous**. See why the number alone isn’t enough to recommend a fix.
-4. Open the [sample replay](https://meet-ramjiyani-10.github.io/engram/#/focus?id=demo) and step through the screenshots to see what happened.
+4. Open the [sample replay](https://engram-dev.vercel.app/#/focus?id=demo) and step through the screenshots to see what happened.
 
 ![A missing cookie error matched to two failed attempts and a recorded fix](docs/demo/02-match.png)
 
@@ -31,7 +31,7 @@ The [live demo](https://meet-ramjiyani-10.github.io/engram/) includes fictional 
 
 | Choose a version | What you can try |
 | --- | --- |
-| [Web demo](https://meet-ramjiyani-10.github.io/engram/) | Search sample cases, explore the graph and replay a debugging session. Personal data stays in this browser profile. |
+| [Web demo](https://engram-dev.vercel.app/) | Search sample cases, explore the graph and replay a debugging session. Personal data stays in this browser profile. |
 | Desktop | Add global shortcuts, clipboard lookup, the system tray and access to local command history. |
 | Desktop with Python engine | Add private Focus Session recording, local OCR, semantic search and shared engine workspaces. |
 
@@ -188,7 +188,7 @@ The figures include the Python process and OCR/model memory. The query timings e
 
 ## Deployment and verification
 
-The [GitHub Pages workflow](https://github.com/Meet-Ramjiyani-10/engram/blob/main/.github/workflows/pages.yml) builds a pinned commit of this repository with Node.js 24 and publishes `dist/`. To publish a new app version, update the checkout `ref` in that workflow. The hosted app uses hash routes and needs no Python server, credentials or environment variables.
+The public demo runs on Vercel. Build with Node.js 24 using `npm ci` and `npm run build`, then deploy the contents of `dist/` to the `engram-dev` project. The hosted app uses hash routes and needs no Python server, credentials or environment variables.
 
 Run `npm run build` and `npm run build:extension` for build checks. With the development server running, use `npm test` for browser smoke tests. For actual browser OCR and MiniLM verification, see the [Phase 6 report](docs/PHASE6_REPORT.md).
 
