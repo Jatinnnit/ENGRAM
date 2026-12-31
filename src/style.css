@@ -50,7 +50,7 @@ button, .section-title a, .legend {display:inline-flex; align-items:center; just
 .icon[aria-pressed=true] {background:#37261f; color:#FF996F}
 .shell {--rail:236px}
 .compact {--rail:76px}
-aside {position:fixed; inset:0 auto 0 0; width:var(--rail); display:flex; flex-direction:column; background:var(--sidebar); border-right:1px solid var(--border); padding:0 16px; z-index:5; overflow:auto}
+aside {position:fixed; inset:0 auto 0 0; width:var(--rail); display:flex; flex-direction:column; background:var(--sidebar); border-right:1px solid var(--border); padding:0 16px; z-index:5; overflow:auto; transition:width .22s var(--ease)}
 .brand,header,.local,nav a,.section-title,.filters,.resource,.panel-head {display:flex; align-items:center}
 .brand {height:68px; margin:0 4px 16px; flex-shrink:0; gap:10px; font-weight:600; letter-spacing:0.1em; font-size:15px}
 .brand img {width:28px}
@@ -62,8 +62,12 @@ nav a.active {background:#33231d; color:#ff9670; box-shadow:inset 0 1px 0 #fffff
 .local i,.mode i,.legend i {width:7px; height:7px; border-radius:50%; background:var(--green); flex:none}
 .local .problem {background:#fd7683}
 .local small {margin-left:auto; color:#92929d}
-.content {margin-left:var(--rail)}
+.content {margin-left:var(--rail); transition:margin-left .22s var(--ease)}
 header {height:68px; gap:12px; border-bottom:1px solid var(--border); padding:0 clamp(20px,3vw,56px)}
+.desktop-app header {position:sticky; top:0; z-index:4; height:68px; background:var(--bg); padding-right:156px; -webkit-app-region:drag}
+.desktop-app .brand {-webkit-app-region:drag}
+.desktop-app :is(header, .brand) :is(button, a, input, kbd) {-webkit-app-region:no-drag}
+@media (max-width:800px) {.desktop-app header {height:68px; padding-right:148px}}
 header strong {font-size:15px; font-weight:600}
 .mode {color:#ffa585; padding:5px 10px; border-radius:20px; border:1px solid #53362b; font-size:12px; background:#2c1f1a}
 .mode i {background:var(--light)}
@@ -106,12 +110,15 @@ main {max-width:1330px; margin:auto; padding:28px clamp(24px,3.6vw,60px) 60px}
 .bars div:last-child i {background:var(--accent)}
 .cards {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px}
 .card,.box,.empty {background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:20px}
-.card {display:flex; flex-direction:column; position:relative; gap:14px; transition:border-color .15s var(--ease); min-width:0}
-.card:hover {border-color:#694638}
+.card {display:flex; flex-direction:column; position:relative; gap:14px; cursor:pointer; user-select:none; transition:border-color .18s var(--ease), background-color .18s var(--ease), transform .18s var(--ease); min-width:0}
+.card:hover {border-color:#694638; background:#232323; transform:translateY(-1px)}
+.card:active {transform:scale(.99)}
+.card-arrow {transition:transform .18s var(--ease), color .18s var(--ease)}
+.card:hover .card-arrow {transform:translate(2px,-2px); color:var(--light)}
 .card-copy {flex:1; min-width:0}
 .card h2 {font-size:16px; margin-bottom:6px}
 .card-link {text-align:left; font-weight:600; overflow-wrap:anywhere}
-.card-link::after {content:''; position:absolute; inset:0; border-radius:14px}
+.card-link:active:not(:disabled) {transform:none}
 .card .icon {z-index:1}
 .card p {font-size:13px; color:var(--muted)}
 .preview {width:100%; height:116px; object-fit:contain; background:#101012; border:1px solid #262626; padding:4px; border-radius:8px}
@@ -136,8 +143,13 @@ input[type=checkbox] {accent-color:var(--accent); width:17px; height:17px; flex:
 .box {max-width:760px; margin-bottom:18px; padding:26px}
 .warning {margin-bottom:20px}
 .warning a {text-decoration:underline}
-dialog {margin:0 0 0 auto; height:100dvh; max-height:none; width:min(500px,100vw); max-width:none; color:var(--ink); background:var(--sidebar); border-left:1px solid var(--border); padding:0}
-dialog::backdrop {background:#050507a8}
+dialog {margin:0 0 0 auto; height:100dvh; max-height:none; width:min(500px,100vw); max-width:none; color:var(--ink); background:var(--sidebar); border-left:1px solid var(--border); padding:0; transition:transform .24s var(--ease), opacity .22s var(--ease), display .24s allow-discrete, overlay .24s allow-discrete; transform:translateX(0); opacity:1}
+@starting-style { dialog[open] {transform:translateX(28px); opacity:0} }
+dialog::backdrop {background:#050507a8; transition:background-color .22s var(--ease), backdrop-filter .22s var(--ease), display .22s allow-discrete, overlay .22s allow-discrete; backdrop-filter:blur(2px)}
+@starting-style { dialog[open]::backdrop {background:#05050700; backdrop-filter:blur(0px)} }
+@keyframes engram-fade {from{opacity:0} to{opacity:1}}
+@keyframes engram-rise {from{opacity:0; transform:translateY(8px) scale(.99)} to{opacity:1; transform:translateY(0) scale(1)}}
+@keyframes engram-slide-in {from{opacity:0; transform:translateX(-16px)} to{opacity:1; transform:translateX(0)}}
 .panel-head {justify-content:space-between; position:sticky; top:0; z-index:1; background:var(--sidebar); padding:14px 24px; border-bottom:1px solid var(--border)}
 .panel-body {padding:18px 24px 24px}
 .stack small {display:block; color:#ff9974; font-size:13px; font-weight:600; margin-bottom:7px}
@@ -165,7 +177,8 @@ dialog::backdrop {background:#050507a8}
 .graph-link {display:flex;width:100%;justify-content:flex-start;text-align:left;padding:9px;border-radius:8px;font-size:13px}
 .graph-link:hover {background:var(--elevated)}
 .graph-link i {width:8px;height:8px;flex:none;border-radius:50%}
-.reduced * {transition:none!important}
+.reduced *, .reduced *::before, .reduced *::after {transition:none!important; animation:none!important}
+@media (prefers-reduced-motion:reduce) {*, *::before, *::after {transition:none!important; animation:none!important}}
 @media(min-width:801px) {
   .compact :is(nav span,.local span,.local small,.brand span) {display:none}
   .compact .brand {margin-inline:0; gap:2px}
@@ -185,8 +198,8 @@ dialog::backdrop {background:#050507a8}
 @media(max-width:800px) {
   .content {margin:0}
   aside {display:none; width:235px}
-  .mobile aside {display:flex}
-  .mobile .shade {display:block; position:fixed; inset:0; background:#0009; z-index:4}
+  .mobile aside {display:flex; animation:engram-slide-in .2s var(--ease)}
+  .mobile .shade {display:block; position:fixed; inset:0; background:#0009; z-index:4; animation:engram-fade .18s var(--ease)}
   .desktop {display:none}
   .mobile-only {display:flex}
   header {padding:0 15px; height:62px; gap:8px}

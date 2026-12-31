@@ -34,9 +34,14 @@ function icon() {
 
 function createWindow(popup) {
   const win = new BrowserWindow({
-    show: false, title: 'ENGRAM', icon: icon(), backgroundColor: '#181818',
+    show: false, title: 'ENGRAM', icon: icon(), backgroundColor: '#141414',
     ...(popup ? { width: 640, height: 480, frame: false, alwaysOnTop: true, skipTaskbar: true }
-      : { width: 1200, height: 820 }),
+      : {
+          width: 1240, height: 840, minWidth: 760, minHeight: 540,
+          ...(process.platform === 'win32'
+            ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#141414', symbolColor: '#A6A5A1', height: 67 } }
+            : {}),
+        }),
     webPreferences: {
       sandbox: true, contextIsolation: true, nodeIntegration: false,
       preload: path.join(__dirname, 'preload.cjs'),

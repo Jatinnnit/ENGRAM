@@ -100,6 +100,13 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  transform-origin: top center;
+  animation: engram-select-open 0.16s var(--ease);
+}
+
+@keyframes engram-select-open {
+  from { opacity: 0; transform: translateY(-4px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .ui-select-menu.align-end {

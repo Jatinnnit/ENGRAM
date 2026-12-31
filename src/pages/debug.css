@@ -19,7 +19,7 @@
 .dm-check .dm-buttons button{font-size:12px;background:var(--elevated);border:1px solid var(--border);color:#d7d5d0;border-radius:20px;padding:4px 12px;min-height:28px}
 .dm-check .dm-buttons button:hover,.dm-list button:hover,.dm-results button:hover{background:#343434}
 .dm-check .dm-buttons button[aria-pressed=true]{background:#33231d;border-color:#7c4c39;color:var(--light)}
-.dm-results{margin-top:16px;border-top:1px solid var(--border);padding-top:8px}
+.dm-results{margin-top:16px;border-top:1px solid var(--border);padding-top:8px;animation:engram-fade .18s var(--ease)}
 .dm-results button{width:100%;padding:10px;text-align:left;border-radius:8px}
 .dm-results b{font-size:12px;margin-right:8px}
 .dm-tabs{margin:24px 0 14px}

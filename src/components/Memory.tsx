@@ -49,13 +49,16 @@ export function Highlight({value,query}:{value:string,query:string}) {
 
 export function Card({row,library,query='',match}:{row:Session,library:Library,query?:string,match?:Match}) {
   const host = domains([row])[0]
-  return <article className="card">
+  return <article className="card" onClick={e=>{
+    if ((e.target as Element).closest('button, a, input')) return
+    library.review(row)
+  }}>
     {row.img && <img className="preview" src={row.thumbnail??row.img} alt="Saved snapshot"/>}
     <div className="flex items-center gap-3">
       {host?<Site host={host} large/>:<Image size={19}/>}
       <span className="muted text-xs">{stamp(row.time)}</span>
       {!library.sample && <button className="icon ml-auto" aria-label="Delete workspace" onClick={()=>library.remove(row)}><Trash2 size={16}/></button>}
-      <ArrowUpRight className={library.sample?'ml-auto muted':'muted'} size={17}/>
+      <ArrowUpRight className={(library.sample?'ml-auto ':'')+'card-arrow muted'} size={17}/>
     </div>
     <div className="card-copy">
       <h2><button className="card-link" onClick={()=>library.review(row)}><Highlight value={row.title} query={query}/></button></h2>
