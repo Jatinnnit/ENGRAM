@@ -144,6 +144,18 @@ dialog::backdrop {background:#050507a8}
 .graph g[role=button] {cursor:pointer}
 .graph g[role=button]:focus-visible circle:last-of-type {stroke:white}
 .graph .box {align-self:start}
+.graph-camera {transition:transform .42s cubic-bezier(.22,.8,.25,1)}
+.graph g[role=button],.graph line {transition:opacity .2s}
+.graph g[role=button]:is(:hover,:focus-visible) {opacity:1}
+.graph g[role=button]:hover circle:first-of-type {stroke:#ffffff88;fill:#ffffff0d}
+.graph>svg:active {cursor:grabbing}
+.graph>svg:focus {outline:none}
+.graph g:not(:hover):not(:focus-visible) .graph-muted-label {visibility:hidden}
+.graph text {paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.graph-scale {font-size:12px;font-variant-numeric:tabular-nums;text-align:center;min-width:46px}
+.graph-link {display:flex;width:100%;justify-content:flex-start;text-align:left;padding:9px;border-radius:8px;font-size:13px}
+.graph-link:hover {background:var(--elevated)}
+.graph-link i {width:8px;height:8px;flex:none;border-radius:50%}
 .reduced * {transition:none!important}
 @media(min-width:801px) {
   .compact :is(nav span,.local span,.local small,.brand span) {display:none}
