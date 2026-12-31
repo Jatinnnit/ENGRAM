@@ -16,14 +16,14 @@ node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strict
 
 Open `http://127.0.0.1:4173/` and follow the compact **Try the ENGRAM demo** guide. Search for `HTTP 401`, `connection refused`, `No module named pandas`, `TypeError`, or `confusion matrix` to inspect the five synthetic screenshots. Open **Focus Sessions** to replay the authentication and cookie investigation, or try **What happened before the database error?** in **Ask ENGRAM**.
 
-The standalone demo ships with generated screenshots and precomputed OCR. Searches and Ask ENGRAM use browser keyword matching and deterministic rules. The static site and extension need no Python engine.
+The demo opens immediately with generated screenshots, precomputed OCR and keyword search. In the web app, choose **Enable on-device AI** to download MiniLM and add semantic retrieval. Choose **Try with your screenshot** to run English OCR in the browser, review the extracted text and save the workspace. Screenshots, notes and search queries stay in the browser. The hosted web app and extension work without the Python engine.
 
 ## Core features
 
 | Feature | What you can do |
 | --- | --- |
 | Workspace recovery | Save task notes, a next step, selected links and an optional screenshot. Review evidence and reopen chosen links. |
-| Search and Ask ENGRAM | Find saved evidence by keyword, time and detected errors. The local engine adds hybrid semantic retrieval. Ask returns evidence and saved actions. |
+| Search and Ask ENGRAM | Find saved evidence by keyword, time and detected errors. The local engine or browser MiniLM adds hybrid semantic retrieval. Ask returns evidence and saved actions. |
 | Focus Sessions | With the local engine, explicitly share a tab or window and capture changed stills. Pause, stop, review and retain captures. Replay them using the filmstrip, keyboard, OCR search and error markers. |
 | Privacy and portability | Manage personal data in Privacy. Export or import workspace JSON and use versioned Focus Session ZIP backups in local mode. |
 
@@ -32,7 +32,9 @@ The standalone demo ships with generated screenshots and precomputed OCR. Search
 ```mermaid
 flowchart LR
     Browser["React + TypeScript UI"]
-    Browser -->|"Standalone and extension"| Local["Browser storage"]
+    Browser -->|"Web app"| Indexed["IndexedDB workspaces, images and vectors"]
+    Browser -->|"On demand"| Workers["MiniLM WASM and Tesseract workers"]
+    Browser -->|"Lightweight extension"| Local["Browser storage"]
     Browser -->|"Standalone demo"| Fixtures["Synthetic screenshots + precomputed OCR"]
     Browser -->|"Local development only"| Proxy["Vite loopback proxy"]
     Proxy --> Engine["FastAPI + Uvicorn"]
@@ -73,6 +75,7 @@ The extension uses the `tabs` permission to read current-window tab titles and U
 - **Privacy** exports and imports workspace JSON, including legacy workspace exports. If browser workspaces predate the local engine, **Move browser sessions to local engine** provides a separate migration flow.
 - **Focus Session backups** in Privacy exports one completed session per ZIP. Version 1 preserves timestamps, notes, saved next action, approved links, OCR and JPEGs. Restore keeps existing sessions, rejects malformed files and rebuilds embeddings locally. The backups and local data are unencrypted. Keep exports out of public directories and Git.
 - The demo uses synthetic records. The app keeps demo and personal search, replay and exports separate.
+- The standalone web app saves personal workspaces, screenshots and search vectors in IndexedDB. Use **Privacy → Move older browser records to IndexedDB** to migrate existing records after verification. Privacy also offers removal of the downloaded model and OCR language data. ENGRAM does not encrypt browser storage.
 
 ## Measured retrieval results
 
@@ -89,12 +92,12 @@ The figures include the Python process and OCR/model memory. The query timings e
 
 The Vercel settings in `vercel.json` select Vite, install with `npm ci`, build with `npm run build`, and publish `dist/`. Use Node.js 24 for the build. Import the repository into Vercel only when deployment is approved. The hosted app uses hash routes such as `/#/focus?id=demo` and needs no server routes, Python instance, credentials or environment variables.
 
-Run `npm run build` and `npm run build:extension` for build checks. With the development server running, use `npm test` for browser smoke tests. The [Phase 5 report](docs/PHASE5_REPORT.md) lists the test modes, expected behavior and actual results.
+Run `npm run build` and `npm run build:extension` for build checks. With the development server running, use `npm test` for browser smoke tests. For actual browser OCR and MiniLM verification, see the [Phase 6 report](docs/PHASE6_REPORT.md).
 
 ## Limitations and future scope
 
-- Screen sharing depends on the browser and OS. Focus capture and local OCR require the Windows local engine workflow described above. Browser-only workspace capture can still save a screenshot with a title.
+- Screen sharing depends on the browser and OS. Focus Session recording and private replay require the Python engine. The standalone web app supports a single screenshot from the browser chooser and English OCR.
 - OCR and visual change detection can miss small changes or merge words. Background timers and slow processing can reduce capture frequency. Focus capture uses single-flight processing and skips ticks while a frame is in progress.
 - Ask ENGRAM interprets a limited set of query patterns. Its chronology describes saved records and its actions come from saved notes. It uses no generative model.
 - Focus backups are one session per file and require local disk space for transfer and restore. Workspace JSON and Focus ZIP remain separate formats.
-- Future work could evaluate retrieval on a larger consented corpus, broaden native browser coverage, and improve session summaries. Major feature development is frozen for this readiness pass.
+- Future work could evaluate retrieval on a larger consented corpus, broaden native browser coverage, and improve session summaries.
