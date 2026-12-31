@@ -23,6 +23,7 @@ export interface Preferences {
   companionName?: string
   companionPlacement?: import('./services/companions').CompanionPlacement
   companionTips?: boolean
+  companionDesktop?: boolean
 }
 
 export interface Frame {

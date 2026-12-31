@@ -105,7 +105,7 @@ export function Companion({
   const popover = open && (
     <div className={`companion-popover place-${placement}`} role="dialog" aria-label={`${displayName} quick actions`}>
       <div className="companion-pop-head">
-        <CompanionSprite id={spec.id} mood={mood} size={36} />
+        <CompanionSprite id={spec.id} mood={mood} size={48} />
         <div className="companion-pop-meta">
           <strong>{displayName}</strong>
           <span className={`companion-state state-${mood}`}>{MOOD_LABEL[mood]}</span>
@@ -157,7 +157,7 @@ export function Companion({
           title={`${displayName} · ${statusLine}`}
           onClick={() => { setDismissedSeq(signal.seq); setOpen(v => !v) }}
         >
-          <CompanionSprite key={mood + ':' + signal.seq} id={spec.id} mood={mood} size={64} />
+          <CompanionSprite key={mood + ':' + signal.seq} id={spec.id} mood={mood} size={96} />
         </button>
       </div>
     )
@@ -174,7 +174,7 @@ export function Companion({
         title={`${displayName} · ${statusLine}`}
         onClick={() => setOpen(v => !v)}
       >
-        <CompanionSprite key={mood + ':' + signal.seq} id={spec.id} mood={mood} size={36} />
+        <CompanionSprite key={mood + ':' + signal.seq} id={spec.id} mood={mood} size={52} />
         <span className="companion-dock-copy">
           <strong>{displayName}</strong>
           <small>{showTips ? statusLine : MOOD_LABEL[mood]}</small>

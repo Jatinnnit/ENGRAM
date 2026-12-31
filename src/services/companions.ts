@@ -72,10 +72,12 @@ export function signalCompanion(mood: CompanionMood, hint = '', durationMs = 0) 
   clearTimer = undefined
   if (current.mood === mood && current.hint === hint && !durationMs) return
   current = { mood, hint, seq: current.seq + 1 }
+  window.engramDesktop?.sendPetMood?.(mood)
   emit()
   if (durationMs > 0) {
     clearTimer = window.setTimeout(() => {
       current = { mood: 'idle', hint: '', seq: current.seq + 1 }
+      window.engramDesktop?.sendPetMood?.('idle')
       emit()
     }, durationMs)
   }
@@ -86,6 +88,7 @@ export function clearCompanionSignal() {
   window.clearTimeout(clearTimer)
   clearTimer = undefined
   current = { mood: 'idle', hint: '', seq: current.seq + 1 }
+  window.engramDesktop?.sendPetMood?.('idle')
   emit()
 }
 

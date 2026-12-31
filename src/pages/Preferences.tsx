@@ -212,7 +212,10 @@ export function Settings({prefs,save,intelligenceSetup}:{prefs:Preferences,save:
           type="button"
           className="companion-choice"
           aria-pressed={companionId === 'none'}
-          onClick={() => updateCompanion({ companion: 'none' })}
+          onClick={() => {
+            updateCompanion({ companion: 'none' })
+            window.engramDesktop?.setPetVisible?.(false)
+          }}
         >
           <div className="companion-choice-stage"><EyeOff size={20} /></div>
           <strong>Off</strong>
@@ -226,14 +229,17 @@ export function Settings({prefs,save,intelligenceSetup}:{prefs:Preferences,save:
               type="button"
               className="companion-choice"
               aria-pressed={active}
-              onClick={() => updateCompanion(
-                { companion: spec.id, companionName: spec.defaultName },
-                previewMood === 'idle' ? 'resolved' : previewMood,
-                `${spec.defaultName} is ready`
-              )}
+              onClick={() => {
+                updateCompanion(
+                  { companion: spec.id, companionName: spec.defaultName },
+                  previewMood === 'idle' ? 'resolved' : previewMood,
+                  `${spec.defaultName} is ready`
+                )
+                if (prefs.companionDesktop !== false) window.engramDesktop?.setPetVisible?.(true)
+              }}
             >
               <div className="companion-choice-stage">
-                <CompanionSprite id={spec.id} mood={active ? previewMood : 'idle'} size={50} />
+                <CompanionSprite id={spec.id} mood={active ? previewMood : 'idle'} size={68} />
               </div>
               <strong>{spec.label}</strong>
               <span>{spec.group}</span>
@@ -275,6 +281,19 @@ export function Settings({prefs,save,intelligenceSetup}:{prefs:Preferences,save:
             />
             Show short tips
           </label>
+          {window.engramDesktop && (
+            <label className="companion-check">
+              <input
+                type="checkbox"
+                checked={prefs.companionDesktop !== false}
+                onChange={e => {
+                  updateCompanion({ companionDesktop: e.target.checked })
+                  window.engramDesktop?.setPetVisible?.(e.target.checked && companionId !== 'none')
+                }}
+              />
+              Float on Windows desktop
+            </label>
+          )}
         </div>
       )}
     </section>

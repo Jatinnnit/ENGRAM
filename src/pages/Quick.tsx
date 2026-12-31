@@ -153,7 +153,7 @@ export function Quick(){
     <div className="quick-bar"><img src="./engram.svg" alt=""/>ENGRAM <span>Quick access</span>
       <button className="icon ml-auto" aria-label="Close quick access" onClick={()=>api.dismissQuick()}><X size={17}/></button></div>
     <div className="quick-content">
-      <div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2">{companionSpec ? <CompanionSprite id={companionSpec.id} mood={quickMood} size={28} /> : <Fingerprint size={19}/>}Check a past fix</h2>
+      <div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2">{companionSpec ? <CompanionSprite id={companionSpec.id} mood={quickMood} size={40} /> : <Fingerprint size={19}/>}Check a past fix</h2>
         {!image && <button className="mode" disabled={busy} onClick={()=>{
           edit(sample?'':'HTTP 401 Unauthorized. Session cookie missing.')
           setSample(!sample)

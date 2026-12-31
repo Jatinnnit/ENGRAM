@@ -4,7 +4,7 @@ const { execFile } = require('node:child_process')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const origin = 'http://127.0.0.1:8765'
-let dashboard, quick, tray, pendingPick = null, quitting = false
+let dashboard, quick, pet, tray, pendingPick = null, quitting = false
 
 function trusted(url) {
   return typeof url === 'string' && url.startsWith(origin + '/') && URL.canParse(url)
@@ -215,6 +215,41 @@ async function chooseSource(request) {
   })
 }
 
+function createPetWindow() {
+  const area = screen.getPrimaryDisplay().workArea
+  const size = 140
+  const win = new BrowserWindow({
+    show: false, title: 'ENGRAM Buddy', width: size, height: size,
+    x: area.x + area.width - size - 24, y: area.y + area.height - size - 8,
+    frame: false, transparent: true, backgroundColor: '#00000000',
+    alwaysOnTop: true, skipTaskbar: true, resizable: false, hasShadow: false,
+    webPreferences: {
+      sandbox: true, contextIsolation: true, nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.cjs'),
+    },
+  })
+  win.setAlwaysOnTop(true, 'floating')
+  win.removeMenu()
+  win.on('close', event => {
+    if (!quitting) {
+      event.preventDefault()
+      win.hide()
+    }
+  })
+  win.loadURL(origin + '/#/pet').catch(() => {})
+  return win
+}
+
+function showPet(visible) {
+  if (!visible) { pet?.hide(); return }
+  if (!pet) {
+    pet = createPetWindow()
+    pet.once('ready-to-show', () => pet?.showInactive())
+  } else {
+    pet.showInactive()
+  }
+}
+
 function start() {
   session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
     chooseSource(request).then(
@@ -223,13 +258,44 @@ function start() {
     )
   })
   dashboard = createWindow(false)
-  dashboard.once('ready-to-show', showDashboard)
-  const allowed = event => [dashboard, quick].some(win => win && event.sender === win.webContents &&
+  dashboard.once('ready-to-show', () => {
+    showDashboard()
+    dashboard.webContents.executeJavaScript(`(() => {
+      try {
+        const p = JSON.parse(localStorage.getItem('engram.preferences') || '{}');
+        return p.companion !== 'none' && p.companionDesktop !== false;
+      } catch { return true; }
+    })()`).then(visible => { if (visible) showPet(true) }).catch(() => showPet(true))
+  })
+  const allowed = event => [dashboard, quick, pet].some(win => win && event.sender === win.webContents &&
     event.senderFrame === win.webContents.mainFrame && trusted(event.senderFrame?.url))
   ipcMain.on('dismiss-quick', event => {
     if (allowed(event) && event.sender === quick?.webContents) quick.hide()
   })
   ipcMain.on('show-dashboard', event => { if (allowed(event)) showDashboard() })
+  ipcMain.on('open-quick', event => { if (allowed(event)) openQuick() })
+  ipcMain.on('move-pet', (event, dx, dy) => {
+    if (!allowed(event) || !pet || !Number.isFinite(dx) || !Number.isFinite(dy)) return
+    const [x, y] = pet.getPosition()
+    pet.setPosition(Math.round(x + dx), Math.round(y + dy))
+  })
+  ipcMain.on('set-pet-visible', (event, visible) => {
+    if (allowed(event)) showPet(Boolean(visible))
+  })
+  ipcMain.on('send-pet-mood', (event, mood) => {
+    if (!allowed(event) || !pet || typeof mood !== 'string') return
+    if (trusted(pet.webContents.getURL())) pet.webContents.send('pet-mood', mood)
+  })
+  ipcMain.on('show-pet-menu', event => {
+    if (!allowed(event) || !pet) return
+    Menu.buildFromTemplate([
+      { label: 'Quick Access (Ctrl+Shift+E)', click: () => openQuick() },
+      { label: 'Check clipboard (Ctrl+Shift+D)', click: () => openQuick(true) },
+      { label: 'Show dashboard', click: showDashboard },
+      { type: 'separator' },
+      { label: 'Hide desktop buddy', click: () => pet?.hide() },
+    ]).popup({ window: pet })
+  })
   ipcMain.on('capture-picker-select', (event, requestId, sourceId) => {
     if (!allowed(event) || !pendingPick || pendingPick.requestId !== requestId) return
     if (event.sender !== pendingPick.owner.webContents) return
@@ -253,6 +319,7 @@ function start() {
   })
   tray.setContextMenu(Menu.buildFromTemplate([
     {label: 'Show / hide dashboard', click: toggleDashboard}, ...actions,
+    {label: 'Show / hide desktop buddy', click: () => showPet(!(pet?.isVisible()))},
     {type: 'separator'}, {label: 'Quit ENGRAM', click: () => app.quit()},
   ]))
   app.on('activate', showDashboard)

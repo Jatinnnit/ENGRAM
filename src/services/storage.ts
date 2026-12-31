@@ -67,9 +67,10 @@ export const storage = {
         companionName: typeof p.companionName === 'string' ? p.companionName : '',
         companionPlacement: p.companionPlacement === 'corner' ? 'corner' : 'sidebar',
         companionTips: p.companionTips !== false,
+        companionDesktop: p.companionDesktop !== false,
       }
     } catch {
-      return {name: '', view: 'grid', reduced: false, companion: 'ember-spirit', companionName: '', companionPlacement: 'sidebar', companionTips: true}
+      return {name: '', view: 'grid', reduced: false, companion: 'ember-spirit', companionName: '', companionPlacement: 'sidebar', companionTips: true, companionDesktop: true}
     }
   },
   setPreferences(p: Preferences) {

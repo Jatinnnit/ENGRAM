@@ -22,9 +22,15 @@ declare global {
     engramDesktop?: {
       onQuickOpen(fn: (text: string) => void): () => void
       onCapturePicker(fn: (payload: CapturePickerPayload) => void): () => void
+      onPetMood?(fn: (mood: import('../services/companions').CompanionMood) => void): () => void
       selectCaptureSource(requestId: string, sourceId: string | null): void
       dismissQuick(): void
       showDashboard(): void
+      openQuick?(): void
+      movePet?(dx: number, dy: number): void
+      setPetVisible?(visible: boolean): void
+      sendPetMood?(mood: import('../services/companions').CompanionMood): void
+      showPetMenu?(): void
       openExternal(url: string): Promise<boolean>
     }
   }

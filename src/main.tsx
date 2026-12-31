@@ -3,5 +3,9 @@ import { HashRouter } from 'react-router-dom'
 import { App } from './App'
 import './style.css'
 import { Quick } from './pages/Quick'
+import { Pet } from './pages/Pet'
 
-createRoot(document.getElementById('root')!).render(window.engramDesktop && location.hash==='#/quick'?<Quick/>:<HashRouter><App/></HashRouter>)
+const root = createRoot(document.getElementById('root')!)
+if (window.engramDesktop && location.hash === '#/quick') root.render(<Quick/>)
+else if (window.engramDesktop && location.hash === '#/pet') root.render(<Pet/>)
+else root.render(<HashRouter><App/></HashRouter>)
