@@ -114,7 +114,7 @@ main {max-width:1330px; margin:auto; padding:28px clamp(24px,3.6vw,60px) 60px}
 .card-link::after {content:''; position:absolute; inset:0; border-radius:14px}
 .card .icon {z-index:1}
 .card p {font-size:13px; color:var(--muted)}
-.preview {width:100%; height:116px; object-fit:cover; border-radius:7px}
+.preview {width:100%; height:116px; object-fit:contain; background:#101012; border:1px solid #262626; padding:4px; border-radius:8px}
 .cards.list {grid-template-columns:1fr}
 .list .card {flex-direction:row; align-items:center; gap:25px}
 .list .preview {width:100px; height:65px}
@@ -136,10 +136,10 @@ input[type=checkbox] {accent-color:var(--accent); width:17px; height:17px; flex:
 .box {max-width:760px; margin-bottom:18px; padding:26px}
 .warning {margin-bottom:20px}
 .warning a {text-decoration:underline}
-dialog {margin:0 0 0 auto; height:100dvh; max-height:none; width:min(520px,100vw); max-width:none; color:var(--ink); background:#202020; border-left:1px solid var(--border)}
+dialog {margin:0 0 0 auto; height:100dvh; max-height:none; width:min(500px,100vw); max-width:none; color:var(--ink); background:var(--sidebar); border-left:1px solid var(--border); padding:0}
 dialog::backdrop {background:#050507a8}
-.panel-head {justify-content:space-between; position:sticky; top:0; z-index:1; background:#202020; padding:18px 26px; border-bottom:1px solid var(--border)}
-.panel-body {padding:26px}
+.panel-head {justify-content:space-between; position:sticky; top:0; z-index:1; background:var(--sidebar); padding:14px 24px; border-bottom:1px solid var(--border)}
+.panel-body {padding:18px 24px 24px}
 .stack small {display:block; color:#ff9974; font-size:13px; font-weight:600; margin-bottom:7px}
 .stack img {border-radius:10px; max-height:330px; object-fit:contain}
 .resource {gap:10px; padding:14px 0; border-bottom:1px solid var(--border)}

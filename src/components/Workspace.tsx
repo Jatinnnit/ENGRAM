@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowUpRight, Camera, Copy, Pencil, Play, Trash2, X } from 'lucide-react'
+import { AlertCircle, ArrowRight, ArrowUpRight, Camera, ChevronDown, ChevronRight, Clock3, Copy, FileText, Pencil, Play, Trash2, X } from 'lucide-react'
 import { capture, extension, resume } from '../services/browser'
 import { valid } from '../services/storage'
 import { readImage } from '../services/engine'
@@ -7,6 +7,7 @@ import type { Intelligence } from '../services/intelligence'
 import type { Library, Session } from '../types'
 import { domain, stamp } from '../utils/memory'
 import { Site } from './Memory'
+import './recovery.css'
 
 export function Panel({title,close,children}:{title:string,close:()=>void,children:ReactNode}) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -140,33 +141,114 @@ export function Recovery({row,library}:{row:Session,library:Library}) {
   },[row,library.intelligence,library.sample])
   const links = library.rows.filter(r=>r!==row && r.urls.some(u=>row.urls.includes(u)))
   const others = [...new Set([...related.flatMap(item=>library.rows.filter(r=>r.id===item.id)),...links])].slice(0,3)
-  return <div className="stack">
-    <div><small>What you were working on</small><h3>{row.title}</h3><span className="muted">Last saved · {stamp(row.time)}</span></div>
-    <div><small>Where you stopped</small><p>{row.note || 'No stopping point saved.'}</p></div>
-    <div><small>What to do next</small><p>{row.next || 'No next step saved.'}</p></div>
-    {row.img && <img src={row.img} alt="Saved snapshot"/>}
-    {row.ocr && <div><small>{row.precomputed?'Precomputed OCR · Synthetic demo':'Extracted screenshot text'}</small><p>{row.ocr}</p></div>}
-    {!!row.errors?.length && <div><small>Detected errors</small>{row.errors.map(error=><p key={error}>{error}</p>)}</div>}
-    {!!row.tags?.length && <p>Tags · {row.tags.join(', ')}</p>}
-    <div><small>Resources to reopen</small>
-      {!row.urls.length && <p>This memory contains a screenshot only.</p>}
-      {row.urls.map(url=><div key={url} className="resource">
-        <input type="checkbox" aria-label={'Reopen '+url} checked={selected.includes(url)} onChange={e=>setSelected(e.target.checked?[...selected,url]:selected.filter(u=>u!==url))}/>
-        <Site host={domain(url)}/>
-        <a href={url} target="_blank" rel="noreferrer">{url}<ArrowUpRight size={14}/></a>
-        <button className="icon" aria-label={'Copy '+url} onClick={async()=>{
-          try {
-            await navigator.clipboard.writeText(url)
-            setStatus('Link copied.')
-          } catch {
-            setStatus('Select the link text to copy it manually.')
-          }
-        }}><Copy size={16}/></button>
-      </div>)}
+  async function copyText(value:string, label:string) {
+    try {
+      await navigator.clipboard.writeText(value)
+      setStatus(label)
+    } catch {
+      setStatus('Select the text to copy it manually.')
+    }
+  }
+  function linkParts(url:string) {
+    try {
+      const parsed = new URL(url)
+      const path = (parsed.pathname === '/' ? '' : parsed.pathname) + parsed.search
+      return { host: parsed.hostname.replace(/^www\./,''), path: path || 'Home' }
+    } catch {
+      return { host: url, path: '' }
+    }
+  }
+  const hasNotes = Boolean(row.note || row.next)
+  return <div className="recovery">
+    <div className="recovery-header">
+      <h3>{row.title}</h3>
+      <div className="recovery-meta">
+        <span className="recovery-time"><Clock3 size={13}/>{stamp(row.time)}</span>
+        {!!row.tags?.length && <div className="recovery-tags">{row.tags.map(tag=><span className="recovery-tag" key={tag}>{tag}</span>)}</div>}
+      </div>
     </div>
-    {!!row.urls.length && <button className="primary" disabled={!selected.length} onClick={()=>resume(selected).then(setStatus).catch(()=>setStatus('Some tabs could not open. Use the individual links.'))}><Play size={16}/>Resume workspace · {selected.length} tabs</button>}
-    <p role="status">{status}</p>
-    {!library.sample && <div className="flex gap-3"><button className="secondary" onClick={()=>library.edit(row)}><Pencil size={16}/>Edit workspace</button><button className="danger" onClick={()=>library.remove(row)}><Trash2 size={16}/>Delete</button></div>}
-    {!!others.length && <div><small>Related memories</small>{others.map((r,i)=><button className="secondary" key={i} onClick={()=>library.review(r)}>{r.title} · {related.find(item=>item.id===r.id)?.reason || 'Shared link'}</button>)}</div>}
+
+    {row.next && <div className="recovery-next">
+      <ArrowRight size={15}/>
+      <div className="recovery-next-copy"><span>Next step</span><p>{row.next}</p></div>
+    </div>}
+
+    {row.note && <section className="recovery-section">
+      <p className="recovery-label">Where you stopped</p>
+      <p className="recovery-note">{row.note}</p>
+    </section>}
+
+    {!hasNotes && !row.img && <p className="recovery-empty-note">No stopping point or next step saved yet.</p>}
+
+    {!!row.errors?.length && <section className="recovery-errors" aria-label="Detected errors">
+      <div className="recovery-errors-head">
+        <span className="recovery-errors-title"><AlertCircle size={14}/>Detected {row.errors.length===1?'error':'errors'}</span>
+        <button type="button" className="recovery-copy-btn" onClick={()=>copyText(row.errors!.join('\n'), 'Error copied.')}><Copy size={12}/>Copy</button>
+      </div>
+      <div className="recovery-errors-list">{row.errors.map(error=><code key={error}>{error}</code>)}</div>
+    </section>}
+
+    {(row.img || row.ocr) && <section className="recovery-media">
+      {row.img && <div className="recovery-frame"><img src={row.img} alt="Saved snapshot"/></div>}
+      {row.ocr && <details className="recovery-ocr" open={!row.img}>
+        <summary>
+          <span className="recovery-ocr-summary-left">
+            <FileText size={14}/>
+            <span>{row.precomputed?'Extracted text · Demo OCR':'Extracted screenshot text'}</span>
+          </span>
+          <ChevronDown size={15} className="recovery-ocr-chevron"/>
+        </summary>
+        <div className="recovery-ocr-body">
+          <pre>{row.ocr}</pre>
+          <button type="button" className="recovery-copy-btn" onClick={()=>copyText(row.ocr!, 'Extracted text copied.')}><Copy size={12}/>Copy text</button>
+        </div>
+      </details>}
+    </section>}
+
+    <section className="recovery-section">
+      <div className="recovery-label-row">
+        <p className="recovery-label">Resources</p>
+        {!!row.urls.length && <span className="recovery-count">{selected.length} of {row.urls.length} selected</span>}
+      </div>
+      {!row.urls.length ? <div className="recovery-empty-row">Screenshot only · no links attached</div> : <div className="recovery-resources">
+        {row.urls.map(url=>{
+          const {host, path} = linkParts(url)
+          return <div key={url} className="resource">
+            <input type="checkbox" aria-label={'Reopen '+url} checked={selected.includes(url)} onChange={e=>setSelected(e.target.checked?[...selected,url]:selected.filter(u=>u!==url))}/>
+            <Site host={domain(url)}/>
+            <div className="recovery-link-wrap">
+              <a href={url} target="_blank" rel="noreferrer" title={url}>
+                <span className="recovery-link-host">{host}</span>
+                <ArrowUpRight size={13}/>
+              </a>
+              <span className="recovery-link-path" title={url}>{path}</span>
+            </div>
+            <button type="button" className="icon" aria-label={'Copy '+url} onClick={()=>copyText(url, 'Link copied.')}><Copy size={15}/></button>
+          </div>
+        })}
+      </div>}
+    </section>
+
+    {!!others.length && <section className="recovery-section">
+      <p className="recovery-label">Related memories</p>
+      <div className="recovery-related">
+        {others.map((r,i)=><button type="button" className="recovery-related-item" key={i} onClick={()=>library.review(r)}>
+          <div className="recovery-related-copy">
+            <strong>{r.title}</strong>
+            <span>{related.find(item=>item.id===r.id)?.reason || 'Shared link'}</span>
+          </div>
+          <ChevronRight size={15}/>
+        </button>)}
+      </div>
+    </section>}
+
+    {(!!row.urls.length || !library.sample || !!status) && <div className="recovery-actions">
+      {!!row.urls.length && <button className="primary" disabled={!selected.length} onClick={()=>resume(selected).then(setStatus).catch(()=>setStatus('Some tabs could not open. Use the individual links.'))}><Play size={15}/>Resume workspace · {selected.length} {selected.length===1?'tab':'tabs'}</button>}
+      {!library.sample && <div className="recovery-manage">
+        <button className="secondary" onClick={()=>library.edit(row)}><Pencil size={15}/>Edit workspace</button>
+        <button className="danger" onClick={()=>library.remove(row)}><Trash2 size={15}/>Delete</button>
+      </div>}
+      {status && <p className="recovery-status" role="status">{status}</p>}
+    </div>}
   </div>
 }

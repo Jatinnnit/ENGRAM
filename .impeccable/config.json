@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-31T13:54:18.523Z",
+        "reason": "Pre-existing bundled project font (@fontsource-variable/inter); preserved during targeted UI polish."
+      }
+    ]
+  }
+}
