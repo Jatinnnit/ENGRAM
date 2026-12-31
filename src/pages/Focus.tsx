@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Circle, Pause, Play, Square, Trash2 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Panel } from '../components/Workspace'
+import { Comparison } from '../components/InvestigationViews'
 import { focusApi, elapsed, demo } from '../services/focus'
 import { valid } from '../services/storage'
 import { clock, stamp } from '../utils/memory'
@@ -145,6 +146,9 @@ function Replay({session:s,recorder:r,library}:{session:FocusSession,recorder:Re
           <small>Extracted text · {clock(frame.time)}</small>
           <p>{frame.ocr||'No text detected.'}</p>
           {frame.errors.map(e=><p key={e} role="alert">{e}</p>)}
+          {!!frame.ocr && (!!s.demo===library.sample
+            ? <Link className="secondary" to={'/debug?'+new URLSearchParams({session:s.id,frame:frame.id})}>Check in Debug Memory</Link>
+            : <p>Switch to {s.demo?'demo':'personal'} mode to check this capture in Debug Memory.</p>)}
           {!s.demo && <button className="danger" disabled={busy} onClick={()=>{if(confirm('Delete this capture and its extracted text?')) change(()=>focusApi.removeFrame(s.id,frame.id))}}>Delete capture</button>}
         </div>
       </div>
@@ -164,6 +168,12 @@ function Replay({session:s,recorder:r,library}:{session:FocusSession,recorder:Re
       </div>
     </>}
     {!frame && <p>No captures retained.</p>}
+    {frames.length>1 && <details className="investigation mb-5">
+      <summary className="cursor-pointer">Debugging Time Machine · Compare captured text</summary>
+      <Comparison key={frames.length} moments={frames.map((f,i)=>({
+        label:'Capture '+(i+1)+' · '+clock(f.time),change:f.errors.join(' · '),message:f.ocr
+      }))}/>
+    </details>}
     {error && <p role="alert">{error}</p>}
     <div className={s.demo?'':'replay-grid'}>
       <Summary session={s} library={library}/>

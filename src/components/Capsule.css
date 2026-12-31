@@ -1,0 +1,16 @@
+.capsule {font-size:13px}
+.capsule-info {display:flex; gap:10px; padding:14px; background:var(--sidebar); border-radius:10px}
+.capsule-info svg {color:var(--green)}
+.capsule input::file-selector-button {cursor:pointer; color:var(--light); margin-right:10px}
+.capsule textarea {field-sizing:content; min-height:42px; max-height:14rem}
+.capsule textarea[aria-invalid=true] {border-color:#ff9aa4}
+.capsule-attempts h2 {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; font-size:16px}
+.capsule-attempts h2 span {font-size:12px; font-weight:400; letter-spacing:0}
+.capsule-entry {border:1px solid #414141; border-radius:10px; padding:14px; margin-top:10px; gap:10px}
+.capsule-entry > label:first-child {display:flex; align-items:center; gap:9px; color:var(--light)}
+.capsule summary {cursor:pointer; color:var(--light)}
+.capsule summary svg {display:inline; vertical-align:middle}
+.capsule pre {white-space:pre-wrap; padding:12px; margin-top:10px; border-radius:8px; background:var(--bg); font-size:12px}
+.capsule-actions {position:sticky; bottom:0; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; border-top:1px solid var(--border); background:var(--surface); padding:16px 0}
+.capsule-actions p {width:100%}
+@media (max-height:450px) {.capsule-actions {position:static}}
