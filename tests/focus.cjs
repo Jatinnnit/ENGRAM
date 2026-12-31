@@ -19,7 +19,8 @@ module.exports = async ({evaluate,check,click,field,route,action,send,connected,
       "document.querySelectorAll('[aria-labelledby=demo-guide] button:not(.icon),[aria-labelledby=demo-guide] a').length===5");
     await button('Inspect screenshot evidence');
     await wait("document.querySelector('dialog img')?.naturalWidth>0");
-    await check('standalone evidence discloses precomputed OCR',"document.querySelector('dialog').textContent.includes('Precomputed OCR')");
+    const demoOCR = "document.querySelector('dialog').textContent.includes('Demo OCR')";
+    await check('standalone evidence labels demo OCR',demoOCR);
     await click('dialog [aria-label=Close]');
     await button('Review and resume a workspace');
     await check('onboarding can resume approved resources',"document.querySelector('dialog .primary').textContent.includes('Resume workspace')");
@@ -41,7 +42,7 @@ module.exports = async ({evaluate,check,click,field,route,action,send,connected,
       await field('input[aria-label="Search memories"]',query);
       await action(`[...document.querySelectorAll('article h2 button')].find(b=>b.textContent===${JSON.stringify(title)}).click()`);
       await wait("document.querySelector('dialog img')?.naturalWidth>0");
-      await check('standalone synthetic fixture '+title,"document.querySelector('dialog').textContent.includes('Precomputed OCR')");
+      await check('standalone synthetic fixture '+title,demoOCR);
       await click('dialog [aria-label=Close]');
     }
     for (const [path,title] of [['/workspaces','Workspaces'],['/timeline','Timeline'],['/graph','Memory Graph'],
