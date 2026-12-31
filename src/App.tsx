@@ -13,6 +13,7 @@ import { Browse, Timeline } from './pages/Browse'
 import { Privacy, Settings } from './pages/Preferences'
 import { Graph } from './pages/Graph'
 import { Panel, Editor, Recovery } from './components/Workspace'
+import { SourcePicker } from './components/SourcePicker'
 import { ocrSamples, samples } from './services/samples'
 import { storage } from './services/storage'
 import { extension } from './services/browser'
@@ -44,7 +45,7 @@ export function App() {
   const [cached,setCached]=useState(false)
   const [browserOptIn,setBrowserOptIn]=useState(false)
   const [ocrStatus,setOcrStatus]=useState('On demand')
-  const useIndexedDB=!extension && (import.meta.env.PROD || browserOptIn)
+  const useIndexedDB=!extension && (import.meta.env.PROD || browserOptIn || Boolean(window.engramDesktop))
   const browser=useBrowserMemory(useIndexedDB)
   useEffect(()=>{
     if (!extension && aiStatus.state==='idle') void hasCachedWeights().then(setCached).catch(()=>setCached(false))
@@ -95,10 +96,14 @@ export function App() {
         setDialog(undefined)
       }
       if (event.key===null || event.key==='engram.preferences') setPrefs(storage.preferences())
+      if (event.key==='engram.browser.updated') {
+        if (useIndexedDB) void browser.refresh(true)
+        else setBrowserOptIn(true)
+      }
     }
     window.addEventListener('storage',refresh)
     return ()=>window.removeEventListener('storage',refresh)
-  },[])
+  },[useIndexedDB,browser.refresh])
   useEffect(()=>{
     function shortcut(e:KeyboardEvent) {
       if (e.key==='Escape') setMobile(false)
@@ -259,6 +264,7 @@ export function App() {
     </NavLink>)
   }
   return <div className={'shell'+(collapsed?' compact':'')+(mobile?' mobile':'')+(reduced?' reduced':'')}>
+    <SourcePicker/>
     {mobile && <button aria-label="Dismiss menu" className="shade" onClick={()=>setMobile(false)}/>}
     <aside>
       <div className="brand"><img src="./engram.svg" alt="ENGRAM"/><span>ENGRAM</span>
