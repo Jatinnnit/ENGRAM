@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 import tailwind from '@tailwindcss/vite'
 import { copyFileSync, createReadStream, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { homedir } from 'node:os'
+import { runFeed } from './bin/run-feed.mjs'
 import { request } from 'node:http'
 import type { Plugin } from 'vite'
 
@@ -46,6 +48,7 @@ function engine(): Plugin {
   return {
     name: 'local-engine',
     configureServer(server) {
+      server.middlewares.use('/command-runs',runFeed)
       server.middlewares.use('/engine', (req, res) => {
         const origin = 'http://127.0.0.1:8765'
         if (req.headers.host !== '127.0.0.1:8765' || req.headers['sec-fetch-site'] !== 'same-origin' ||
@@ -55,7 +58,7 @@ function engine(): Plugin {
         }
         let token: string
         try {
-          const root = process.env.ENGRAM_DATA || join(process.env.LOCALAPPDATA!, 'ENGRAM')
+          const root = process.env.ENGRAM_DATA || join(process.env.LOCALAPPDATA || join(homedir(),'.local','share'), 'ENGRAM')
           token = readFileSync(join(root, 'engine.token'), 'ascii').trim()
         } catch {
           res.writeHead(503).end()

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Fingerprint } from 'lucide-react'
 import { DebugMemory, Recurrence } from './pages/DebugMemory'
 import { clearIncidents, loadIncidents } from './services/incidents'
+import { removeRuns } from './services/commandRuns'
+import { localDev } from './services/engine'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { CalendarDays, ChevronLeft, ChevronRight, FolderOpen, House, Menu, MessageSquareText, Network, Plus, Search, Settings2, ShieldCheck, Timer, X } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
@@ -191,7 +193,7 @@ export function App() {
   async function clear() {
     if (recorder.active || recorder.starting) return alert('Stop screen sharing before clearing your library.')
     const data = local ? 'workspaces, focus sessions, screenshots and preferences' : 'workspaces, screenshots and preferences'
-    if (!confirm('Permanently clear personal '+data+' in the active library and all personal debug cases in this browser?')) return
+    if (!confirm('Permanently clear personal '+data+' in the active library, all personal debug cases in this browser'+(localDev?' and local ENGRAM command histories across projects':'')+'?')) return
     if (local && !await send(()=>engine.clear())) return
     recorder.setSessions([])
     try {
@@ -200,6 +202,7 @@ export function App() {
         await browser.refresh(true)
       }
       clearIncidents(false)
+      if(localDev) await removeRuns('all')
       storage.clear()
       setStore(storage.read())
       setPrefs(storage.preferences())
@@ -287,7 +290,7 @@ export function App() {
         {browser.state==='failed' && <p role="alert">Browser storage is unavailable. Check your browser settings before saving.</p>}
         {pending && <p role="status">{local?'Saving to the local engine…':'Updating browser storage…'}</p>}
         <motion.div key={page+sample} initial={reduced?false:{opacity:0,y:4}} animate={{opacity:1,y:0}} transition={{duration:reduced?0:.16}}>
-          {page==='/' && <Home name={prefs.name} library={library} search={search} intelligenceSetup={intelligenceSetup}/>}
+          {page==='/' && <Home name={prefs.name} library={library} search={search} intelligenceSetup={intelligenceSetup} personal={()=>setSample(false)}/>}
           {page==='/settings' && intelligenceSetup}
           {page==='/debug' && <DebugMemory sample={sample} sessions={recorder.sessions}/>}
           {(page==='/search'||page==='/workspaces') && <Browse library={library} query={query} search={search} view={prefs.view} workspace={page==='/workspaces'}/>}
