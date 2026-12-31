@@ -27,11 +27,18 @@ try {
     $nodeVersion = node --version
     if ($nodeVersion -notmatch '^v(\d+)\.' -or [int]$Matches[1] -lt 24) { throw 'Install Node.js 24 with npm.' }
     Get-Command npm.cmd -ErrorAction Stop | Out-Null
-    if ((python -c 'import sys; print(sys.version_info[:2] == (3,12))') -ne 'True') { throw 'Install Python 3.12.' }
     if (!(Test-Path $python)) {
         Write-Host 'Creating the Python environment...'
-        python -m venv backend\.venv
+        if ((Get-Command py.exe -ErrorAction SilentlyContinue) -and
+            ((py.exe -3.12 -c 'import sys; print(sys.version_info[:2] == (3,12))' 2>$null) -eq 'True')) {
+            py.exe -3.12 -m venv backend\.venv
+        } elseif ((python -c 'import sys; print(sys.version_info[:2] == (3,12))') -eq 'True') {
+            python -m venv backend\.venv
+        } else { throw 'Install Python 3.12.' }
         if ($LASTEXITCODE) { throw 'Could not create the virtual environment.' }
+    }
+    if ((& $python -c 'import sys; print(sys.version_info[:2] == (3,12))') -ne 'True') {
+        throw 'Recreate backend\.venv with Python 3.12.'
     }
     $stamp = 'backend\.venv\requirements.sha256'
     $hash = (Get-FileHash backend\requirements.txt).Hash
@@ -41,9 +48,12 @@ try {
         if ($LASTEXITCODE) { throw 'Python installation failed. Check internet access and available disk space.' }
         Set-Content -LiteralPath $stamp -Value $hash
     }
-    if (!(Test-Path 'node_modules\vite\bin\vite.js')) {
-        npm.cmd ci
+    $jsStamp = 'node_modules\.engram-lock.sha256'
+    $jsHash = (Get-FileHash package-lock.json).Hash
+    if (!(Test-Path 'node_modules\vite\bin\vite.js') -or !(Test-Path $jsStamp) -or (Get-Content $jsStamp -Raw).Trim() -ne $jsHash) {
+        npm.cmd ci --include=dev
         if ($LASTEXITCODE) { throw 'npm ci failed.' }
+        Set-Content -LiteralPath $jsStamp -Value $jsHash
     }
     New-Item -ItemType Directory -Path $root -Force | Out-Null
     if (!(Check-Port 8766)) {

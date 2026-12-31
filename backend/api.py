@@ -26,7 +26,7 @@ from .portable import DISK_RESERVE, MAX_ARCHIVE, export_session, restore_session
 from .search import rank
 
 ORIGIN = "http://127.0.0.1:8765"
-ROOT = Path(os.getenv("ENGRAM_DATA", Path(os.environ["LOCALAPPDATA"]) / "ENGRAM"))
+ROOT = Path(os.getenv("ENGRAM_DATA") or Path(os.getenv("LOCALAPPDATA") or Path.home() / ".local/share") / "ENGRAM")
 PUBLIC = Path(__file__).resolve().parents[1] / "public"
 
 
