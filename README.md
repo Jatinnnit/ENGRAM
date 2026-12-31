@@ -1,16 +1,37 @@
 # ENGRAM
 
-**Remember which fixes worked and which ones you already tried.**
+**ENGRAM helps developers remember how they solved a bug and pick up where they left off.** Paste an error to find earlier attempts, see what failed, and review the fix you confirmed last time.
 
-[Try the live demo](https://engram-hackmas.belovedbough1024.chatgpt.site/) · [Download source ZIP](https://github.com/Jatinnnit/ENGRAM/archive/refs/heads/main.zip) · [Download the 40-second video](https://raw.githubusercontent.com/Jatinnnit/ENGRAM/main/docs/demo/ENGRAM-Hackmas.mp4) · [Feature guide](docs/FEATURES.md)
+[Try ENGRAM in your browser](https://meet-ramjiyani-10.github.io/engram/) · [Download source ZIP](https://github.com/Jatinnnit/ENGRAM/archive/refs/heads/main.zip) · [Download the 40-second video](https://raw.githubusercontent.com/Jatinnnit/ENGRAM/main/docs/demo/ENGRAM-Hackmas.mp4) · [Feature guide](docs/FEATURES.md)
 
-**Try it in a minute.** Open the demo and choose **Missing cookie** on Home. Compare the failed attempts with the recorded fix. Select **Expired token** to see a different cause for the same HTTP 401 status. Choose **Ambiguous** to see when ENGRAM withholds a recommendation. No login or API key is required.
+## What is ENGRAM?
+
+Imagine your app stops letting people sign in. You fixed this last month, but you can’t remember which change worked. Was it a cookie setting? An expired login token? Which ideas did you already rule out?
+
+ENGRAM is a searchable notebook for that work. It keeps the error, the steps you tried and their results together. When a similar error comes back, ENGRAM explains why an earlier case looks relevant. If the message is too vague, it says **No reliable match**.
+
+You can also save the tabs, notes and screenshots you were using. When you return, open a saved workspace to see your next step, or replay a **Focus Session** to see what was on screen before the error. You choose when to start capturing and which window to share.
+
+## Try it in one minute
+
+The [live demo](https://meet-ramjiyani-10.github.io/engram/) includes fictional examples. You don’t need an account, an API key or an installation.
+
+1. On **Home**, click **Missing cookie**. Read the failed attempts beside the recorded fix.
+2. Click **Expired token**. Both examples show the same sign-in error code, **401**, but the details point to different causes.
+3. Click **Ambiguous**. See why the number alone isn’t enough to recommend a fix.
+4. Open the [sample replay](https://meet-ramjiyani-10.github.io/engram/#/focus?id=demo) and step through the screenshots to see what happened.
 
 ![A missing cookie error matched to two failed attempts and a recorded fix](docs/demo/02-match.png)
 
+## How to use ENGRAM on your own work
+
+**If you already know the solution**, open **Debug Memory**, switch to **Personal**, and choose **New case**. Save the error, what you changed and how you checked the result. Next time, paste the error on Home to look it up.
+
+**If you’re still investigating**, use the [desktop app](#download-and-run-engram-desktop) and run your tests through ENGRAM with `engram run npm test`. If a failed test later passes, ENGRAM shows the files that changed. You decide which changes helped. A passing test alone can’t tell you that.
+
 | Choose a version | What you can try |
 | --- | --- |
-| [Web demo](https://engram-hackmas.belovedbough1024.chatgpt.site/) | Search synthetic cases, explore the graph and replay a sample debugging session. Personal data stays in this browser profile. |
+| [Web demo](https://meet-ramjiyani-10.github.io/engram/) | Search sample cases, explore the graph and replay a debugging session. Personal data stays in this browser profile. |
 | Desktop | Add global shortcuts, clipboard lookup, the system tray and access to local command history. |
 | Desktop with Python engine | Add private Focus Session recording, local OCR, semantic search and shared engine workspaces. |
 
@@ -61,10 +82,6 @@ The wrapper examines the last 32 KiB of command output, storing recognized diagn
 Export a reviewed capsule from Debug Memory. Run `engram share reviewed.json` in your project to create a sanitized JSON copy in `.engram/capsules/`. Review before adding to Git. ENGRAM never commits or pushes it. Teammates can import the capsule from their checkout.
 
 The workspace graph uses a force simulation. Drag a node to pull its neighbors, click to focus, or drag the background to pan. Labels without room are hidden until you hover or zoom. Reset restores the initial layout.
-
-ENGRAM is a local digital memory for interrupted work. Save the task, where you stopped, what to do next, and the links or screenshot that explain it. When you return, search the evidence and choose which links to reopen.
-
-Work often spans browser tabs, documentation and error screens. A bookmark preserves an address. ENGRAM also keeps the task and evidence that made it worth saving.
 
 ## Debug Memory
 
@@ -171,7 +188,7 @@ The figures include the Python process and OCR/model memory. The query timings e
 
 ## Deployment and verification
 
-The Vercel settings in `vercel.json` select Vite, install with `npm ci`, build with `npm run build`, and publish `dist/`. Use Node.js 24 for the build. Import the repository into Vercel only when deployment is approved. The hosted app uses hash routes such as `/#/focus?id=demo` and needs no server routes, Python instance, credentials or environment variables.
+The [GitHub Pages workflow](https://github.com/Meet-Ramjiyani-10/engram/blob/main/.github/workflows/pages.yml) builds a pinned commit of this repository with Node.js 24 and publishes `dist/`. To publish a new app version, update the checkout `ref` in that workflow. The hosted app uses hash routes and needs no Python server, credentials or environment variables.
 
 Run `npm run build` and `npm run build:extension` for build checks. With the development server running, use `npm test` for browser smoke tests. For actual browser OCR and MiniLM verification, see the [Phase 6 report](docs/PHASE6_REPORT.md).
 
