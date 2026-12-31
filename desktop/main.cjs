@@ -1,8 +1,10 @@
 const { app, BrowserWindow, clipboard, desktopCapturer, dialog, globalShortcut,
   ipcMain, Menu, nativeImage, screen, session, shell, Tray } = require('electron')
+const { execFile } = require('node:child_process')
 const path = require('node:path')
+const crypto = require('node:crypto')
 const origin = 'http://127.0.0.1:8765'
-let dashboard, quick, tray, quitting = false
+let dashboard, quick, tray, pendingPick = null, quitting = false
 
 function trusted(url) {
   return typeof url === 'string' && url.startsWith(origin + '/') && URL.canParse(url)
@@ -42,11 +44,13 @@ function createWindow(popup) {
   })
   win.removeMenu()
   win.on('close', event => {
+    cancelPick(win)
     if (!quitting) {
       event.preventDefault()
       win.hide()
     }
   })
+  win.on('hide', () => cancelPick(win))
   const contents = win.webContents
   contents.setWindowOpenHandler(({url}) => {
     void external(url)
@@ -63,6 +67,7 @@ function createWindow(popup) {
   })
   if (popup) contents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && input.key === 'Escape') {
+      if (pendingPick?.owner === win) return
       event.preventDefault()
       win.hide()
     }
@@ -104,28 +109,113 @@ function openQuick(fromClipboard = false) {
   else send()
 }
 
-// Keep the native prompt usable with many open windows. Cancel is always the default.
+function cancelPick(owner) {
+  if (!pendingPick || (owner && pendingPick.owner !== owner)) return
+  const pick = pendingPick
+  pendingPick = null
+  pick.resolve(undefined)
+}
+
+function resolveWindowApps(hwnds) {
+  if (process.platform !== 'win32' || !hwnds.length) return Promise.resolve({})
+  const script = `
+$ErrorActionPreference = 'SilentlyContinue'
+Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class EngramWin { [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid); }'
+$map = @{}
+foreach ($raw in ($env:ENGRAM_HWNDS -split ',')) {
+  $h = 0L
+  if (-not [long]::TryParse($raw, [ref]$h) -or $h -eq 0) { continue }
+  $procId = [uint32]0
+  [void][EngramWin]::GetWindowThreadProcessId([IntPtr]$h, [ref]$procId)
+  if ($procId -eq 0) { continue }
+  $p = Get-Process -Id $procId
+  if (-not $p) { continue }
+  $name = $p.ProcessName
+  try {
+    $info = $p.MainModule.FileVersionInfo
+    if ($info.FileDescription) { $name = $info.FileDescription }
+    elseif ($info.ProductName) { $name = $info.ProductName }
+  } catch {}
+  $map[$raw] = [string]$name
+}
+$map | ConvertTo-Json -Compress
+`
+  return new Promise(resolve => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      env: { ...process.env, ENGRAM_HWNDS: hwnds.join(',') },
+      timeout: 4000, windowsHide: true, maxBuffer: 1024 * 1024,
+    }, (error, stdout) => {
+      if (error || !stdout.trim()) return resolve({})
+      try { resolve(JSON.parse(stdout.trim()) || {}) } catch { resolve({}) }
+    })
+  })
+}
+
+function cleanAppName(raw, title) {
+  const name = String(raw || '').trim()
+    .replace(/\.Root$/i, '')
+    .replace(/\.exe$/i, '')
+  if (!name) return ''
+  if (/^electron$/i.test(name) && title.startsWith('ENGRAM')) return 'ENGRAM'
+  if (/^Windows Explorer$/i.test(name)) return 'File Explorer'
+  return name
+}
+
+function formatSource(source, appMap) {
+  const isScreen = source.id.startsWith('screen:')
+  const title = source.name.trim()
+  if (isScreen) {
+    return { kind: 'screen', appName: 'Display', title: title || 'Entire screen', displayName: title || 'Entire screen' }
+  }
+  const match = source.id.match(/^window:(\d+):/)
+  const hwnd = match?.[1] ?? ''
+  const appName = cleanAppName(appMap[hwnd], title)
+  let subtitle = title
+  if (appName && subtitle.toLowerCase().endsWith(' - ' + appName.toLowerCase())) {
+    subtitle = subtitle.slice(0, -(appName.length + 3)).trim()
+  }
+  if (appName && subtitle.toLowerCase().startsWith(appName.toLowerCase() + ' - ')) {
+    subtitle = subtitle.slice(appName.length + 3).trim()
+  }
+  const displayName = !appName ? title :
+    !subtitle || subtitle.toLowerCase() === appName.toLowerCase() ? appName :
+    `${appName} - ${subtitle}`
+  return { kind: 'window', appName: appName || 'Window', title: subtitle || title, displayName }
+}
+
+// Show an app-styled source picker inside the requesting ENGRAM window.
 async function chooseSource(request) {
   if (!request.userGesture || !request.videoRequested || !trusted(request.frame?.url)) return
   const owner = [dashboard, quick].find(win => win?.webContents.mainFrame === request.frame)
-  if (!owner?.isFocused()) return
-  const sources = await desktopCapturer.getSources({ types: ['screen','window'], thumbnailSize: {width:0,height:0} })
-  for (let start = 0; start < sources.length; start += 4) {
-    const page = sources.slice(start, start + 4)
-    const buttons = ['Cancel', ...page.map(source => source.name.slice(0, 65))]
-    if (start + 4 < sources.length) buttons.push('More windows…')
-    const {response} = await dialog.showMessageBox(owner, {
-      title: 'ENGRAM', message: 'Choose a screen or window to share with ENGRAM',
-      buttons, defaultId: 0, cancelId: 0,
-    })
-    if (!response || !owner.isVisible() || owner.webContents.mainFrame !== request.frame) return
-    if (response <= page.length) return page[response - 1]
-  }
+  if (!owner?.isVisible()) return
+  cancelPick()
+  const sources = await desktopCapturer.getSources({
+    types: ['screen', 'window'],
+    thumbnailSize: { width: 320, height: 180 },
+    fetchWindowIcons: true,
+  })
+  const hwnds = [...new Set(sources.map(s => s.id.match(/^window:(\d+):/)?.[1]).filter(Boolean))]
+  const appMap = await resolveWindowApps(hwnds)
+  const items = sources.map(source => {
+    const info = formatSource(source, appMap)
+    const iconData = source.appIcon && !source.appIcon.isEmpty() ? source.appIcon.toDataURL() : ''
+    const thumbData = source.thumbnail && !source.thumbnail.isEmpty() ? source.thumbnail.toDataURL() : ''
+    return { id: source.id, ...info, thumbnail: thumbData, appIcon: iconData }
+  }).sort((a, b) => (a.kind === b.kind ? a.displayName.localeCompare(b.displayName) : a.kind === 'screen' ? -1 : 1))
+  const byId = new Map(sources.map(source => [source.id, source]))
+  const requestId = crypto.randomUUID()
+  return new Promise(resolve => {
+    pendingPick = { requestId, owner, byId, resolve }
+    owner.webContents.send('capture-picker-open', { requestId, sources: items })
+  })
 }
 
 function start() {
   session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
-    chooseSource(request).then(source => callback(source ? {video: source} : {}), () => callback({}))
+    chooseSource(request).then(
+      source => { try { callback(source ? { video: source } : {}) } catch {} },
+      () => { try { callback({}) } catch {} }
+    )
   })
   dashboard = createWindow(false)
   dashboard.once('ready-to-show', showDashboard)
@@ -135,6 +225,14 @@ function start() {
     if (allowed(event) && event.sender === quick?.webContents) quick.hide()
   })
   ipcMain.on('show-dashboard', event => { if (allowed(event)) showDashboard() })
+  ipcMain.on('capture-picker-select', (event, requestId, sourceId) => {
+    if (!allowed(event) || !pendingPick || pendingPick.requestId !== requestId) return
+    if (event.sender !== pendingPick.owner.webContents) return
+    const pick = pendingPick
+    pendingPick = null
+    const source = typeof sourceId === 'string' ? pick.byId.get(sourceId) : undefined
+    pick.resolve(pick.owner.isVisible() ? source : undefined)
+  })
   ipcMain.handle('open-external', (event, url) => allowed(event) && external(url))
 
   tray = new Tray(icon())

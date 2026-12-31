@@ -66,7 +66,7 @@ export function ErrorDesk({sample,personal}:{sample:boolean,personal:()=>void}){
     <textarea aria-label="Paste an error" rows={3} maxLength={8000} spellCheck={false} value={text} onChange={e=>setText(e.target.value)}
       placeholder="Paste a stack trace or error message…"/>
     <div className="desk-bar">
-      {sample && examples.map(([label,value])=><button className="desk-chip" key={label} onClick={()=>setText(value)}>{label}</button>)}
+      {sample && examples.map(([label,value])=><button className="desk-chip" key={label} aria-pressed={text===value} onClick={()=>setText(value)}>{label}</button>)}
       {text && <button className="desk-chip" onClick={()=>setText('')}>Clear</button>}
       <span className="desk-local">Compared locally · {sample?'Demo':'Personal'}</span>
     </div>

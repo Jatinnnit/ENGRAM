@@ -1,22 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
-import { Camera, ArrowUpRight, X, Fingerprint, Bookmark } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowUpRight, Bookmark, Camera, Fingerprint, FolderOpen, Plus, X } from 'lucide-react'
 import { useCases } from '../hooks/useCases'
 import { useDiagnostic } from '../hooks/useDiagnostic'
 import { matchIncidents } from '../services/incidents'
 import { capture } from '../services/browser'
 import { engine } from '../services/engine'
+import { browserMemory } from '../services/browserMemory'
+import { storage } from '../services/storage'
+import { SourcePicker } from '../components/SourcePicker'
+import { Select } from '../components/Select'
+import type { Session } from '../types'
 import './quick.css'
 
-declare global {
-  interface Window {
-    engramDesktop?: {
-      onQuickOpen(fn:(text:string)=>void):()=>void
-      dismissQuick():void
-      showDashboard():void
-      openExternal(url:string):Promise<boolean>
-    }
-  }
-}
+const NEW_WORKSPACE = '__new__'
+
 export function Quick(){
   const api=window.engramDesktop!
   const [sample,setSample]=useState(false)
@@ -24,34 +21,127 @@ export function Quick(){
   const [text,edit]=useState('')
   const [image,picture]=useState('')
   const [note,write]=useState('')
+  const [title,setTitle]=useState('')
+  const [targetId,setTargetId]=useState(NEW_WORKSPACE)
+  const [workspaces,setWorkspaces]=useState<Session[]>([])
+  const [useEngine,setUseEngine]=useState(false)
   const [busy,setBusy]=useState(false)
   const [message,status]=useState('')
   const input=useRef<HTMLTextAreaElement>(null)
+  const savePanel=useRef<HTMLDivElement>(null)
   const hash=useDiagnostic(text)
   const match=text.trim() && rows?matchIncidents(text,rows,hash)[0]:undefined
+
+  const loadWorkspaces = useCallback(async () => {
+    try {
+      const remote = await engine.list()
+      setUseEngine(true)
+      setWorkspaces(remote.rows)
+      return
+    } catch {
+      setUseEngine(false)
+    }
+    try {
+      const records = await browserMemory.list()
+      const legacy = storage.read().rows
+      const items: Session[] = [
+        ...records.map(record => ({ ...record.row, revision: record.revision })),
+        ...legacy,
+      ].sort((a, b) => b.time - a.time)
+      setWorkspaces(items)
+    } catch {
+      setWorkspaces(storage.read().rows)
+    }
+  }, [])
+
+  useEffect(() => { void loadWorkspaces() }, [loadWorkspaces])
+
   useEffect(()=>api.onQuickOpen(value=>{
-    edit(value);picture('');write('');status('');setSample(false)
+    edit(value);picture('');write('');setTitle('');setTargetId(NEW_WORKSPACE);status('');setSample(false)
+    void loadWorkspaces()
     input.current?.focus()
-  }),[api])
+  }),[api,loadWorkspaces])
+
+  useEffect(() => {
+    if (image) savePanel.current?.scrollIntoView({ block: 'nearest' })
+  }, [image])
+
   async function snap(){
     setSample(false);setBusy(true);status('')
+    let img=''
     try{
-      const img=await capture(new AbortController().signal)
+      img=await capture(new AbortController().signal)
       picture(img)
-      const result=await engine.ocr(img,new AbortController().signal)
-      edit(result.text.slice(0,16000))
-    }catch{status('Capture or OCR unavailable. Check the local engine or select a window again.')}
-    finally{setBusy(false)}
-  }
-  async function save(){
-    setBusy(true)
+      void loadWorkspaces()
+    }catch{
+      status('Capture cancelled or unavailable.')
+      setBusy(false)
+      return
+    }
     try{
-      await engine.save({title:note.trim()||'Quick capture',note:'',urls:[],time:Date.now(),img:image,ocr:text})
-      status('Workspace saved on this device.');picture('');edit('');write('')
-    }catch{status('Could not save. Make sure the local engine is running.')}
-    finally{setBusy(false)}
+      const result=await engine.ocr(img,new AbortController().signal)
+      if(result.text) {
+        edit(result.text.slice(0,16000))
+        if(!title.trim()) setTitle(result.text.split('\n')[0].slice(0,80))
+      }
+    }catch{
+      status('Captured. Local OCR is offline — you can still save to a workspace.')
+    }finally{
+      setBusy(false)
+    }
   }
+
+  async function save(){
+    if(!image || busy) return
+    setBusy(true);status('')
+    const trimmedNote=note.trim()
+    const trimmedOcr=text.trim()
+    const existing=targetId===NEW_WORKSPACE?undefined:workspaces.find((w,i)=>(w.id??'legacy:'+i)===targetId)
+    try{
+      const entry:Session = existing ? {
+        ...existing,
+        time:Date.now(),
+        img:image,
+        note:[existing.note,trimmedNote].filter(Boolean).join('\n\n'),
+        ocr:[existing.ocr,trimmedOcr].filter(Boolean).join('\n\n').slice(0,50000),
+      } : {
+        title:title.trim()||trimmedNote.slice(0,80)||'Quick capture',
+        note:trimmedNote,
+        urls:[],
+        time:Date.now(),
+        img:image,
+        ocr:trimmedOcr.slice(0,50000),
+      }
+      if(useEngine){
+        await engine.save(entry)
+      }else if(existing && !existing.revision){
+        const current=storage.read()
+        if(current.blocked) throw Error('Saved browser storage could not be read.')
+        const next=[entry,...current.rows.filter(r=>r!==existing)]
+        storage.save(next,current.raw)
+      }else{
+        await browserMemory.save(entry)
+        try{
+          localStorage.setItem('engram.browser.updated',String(Date.now()))
+          if(typeof BroadcastChannel!=='undefined'){
+            const ch=new BroadcastChannel('engram-workspaces')
+            ch.postMessage('changed')
+            ch.close()
+          }
+        }catch{}
+      }
+      status(existing?`Saved capture to “${existing.title}”.`:`Created workspace “${entry.title}”.`)
+      picture('');edit('');write('');setTitle('');setTargetId(NEW_WORKSPACE)
+      await loadWorkspaces()
+    }catch(error){
+      status(error instanceof Error?error.message:'Could not save capture.')
+    }finally{
+      setBusy(false)
+    }
+  }
+
   return <div className="quick-desk">
+    <SourcePicker/>
     <div className="quick-bar"><img src="./engram.svg" alt=""/>ENGRAM <span>Quick access</span>
       <button className="icon ml-auto" aria-label="Close quick access" onClick={()=>api.dismissQuick()}><X size={17}/></button></div>
     <div className="quick-content">
@@ -68,8 +158,41 @@ export function Quick(){
         <p className="quick-fix">{match.incident.fix||'No fix recorded yet.'}</p><p>{match.incident.verification}</p></>:
         <p>{!rows?'Connecting to personal cases…':text.trim()?'No reliable match. '+(match?.reason??''):rows.length+' personal cases · Ctrl + Shift + D checks copied text.'}</p>}
       </div>
-      {image && <div className="quick-review"><img src={image} alt="Review this capture before saving"/><input placeholder="Where did you stop?" maxLength={500} value={note} onChange={e=>write(e.target.value)}/><button className="primary" disabled={busy} onClick={save}><Bookmark size={15}/>Save</button></div>}
-      {message && <p role="status">{message}</p>}
+      {image && <div className="quick-save-panel" ref={savePanel}>
+        <div className="quick-save-top">
+          <img src={image} alt="Review this capture before saving"/>
+          <div className="quick-save-fields">
+            <div className="quick-field">
+              <span className="quick-field-label">Save to</span>
+              <Select
+                fullWidth
+                ariaLabel="Target workspace"
+                value={targetId}
+                onChange={setTargetId}
+                emptyLabel={!workspaces.length ? 'No personal workspaces saved yet' : undefined}
+                options={[
+                  { value: NEW_WORKSPACE, label: 'Create new workspace', icon: <Plus size={14} />, dividerAfter: true },
+                  ...workspaces.map((w, i) => ({
+                    value: w.id ?? 'legacy:' + i,
+                    label: w.title,
+                    icon: <FolderOpen size={14} />,
+                  })),
+                ]}
+              />
+            </div>
+            {targetId===NEW_WORKSPACE && <input aria-label="New workspace title" placeholder="Workspace title (optional)" maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/>}
+            <input aria-label="Where did you stop?" placeholder={targetId===NEW_WORKSPACE?'Where did you stop?':'Add a note to this workspace (optional)'} maxLength={500} value={note} onChange={e=>write(e.target.value)}/>
+          </div>
+        </div>
+        <div className="quick-save-foot">
+          <span>Saves to {useEngine?'local engine':'browser library (IndexedDB)'}{!workspaces.length && targetId===NEW_WORKSPACE?' · First personal workspace':''}</span>
+          <div className="flex gap-2">
+            <button type="button" className="secondary" disabled={busy} onClick={()=>{picture('');status('')}}>Discard</button>
+            <button type="button" className="primary" disabled={busy} onClick={save}><Bookmark size={15}/>{targetId===NEW_WORKSPACE?'Save new':'Update workspace'}</button>
+          </div>
+        </div>
+      </div>}
+      {message && <p className="quick-status" role="status">{message}</p>}
     </div>
     <div className="quick-actions"><button className="secondary" disabled={busy} onClick={snap}><Camera size={16}/>Capture window</button>
       <button className="primary" onClick={()=>api.showDashboard()}>Dashboard <ArrowUpRight size={16}/></button></div>

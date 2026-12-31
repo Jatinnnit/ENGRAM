@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { casesShared } from '../hooks/useCases'
 import { Plus, Trash2 } from 'lucide-react'
 import { Panel } from '../components/Workspace'
+import { Select } from '../components/Select'
 import type { Incident, Attempt } from '../services/incidents'
 
 const blank = ():Attempt=>({change:'',result:'',outcome:'unverified'})
@@ -41,9 +42,13 @@ export function CaseEditor({row,add,close,save,sample}:{row:Incident,add:boolean
         <div className="dm-row"><strong>Attempt {i+1}</strong>
           <button type="button" className="icon" aria-label={'Remove attempt '+(i+1)} onClick={()=>setSteps(steps.filter((_,j)=>i!==j))}><Trash2 size={16}/></button></div>
         <label>What changed?<input required maxLength={2000} autoFocus={add && i===steps.length-1} value={step.change} onChange={e=>update(i,{change:e.target.value})}/></label>
-        <label>Outcome<select value={step.outcome} onChange={e=>update(i,{outcome:e.target.value as Attempt['outcome']})}>
-          <option value="unverified">Unverified</option><option value="failed">Failed</option><option value="resolved">Resolved</option>
-        </select></label>
+        <label>Outcome<Select
+          fullWidth
+          ariaLabel="Outcome"
+          value={step.outcome}
+          onChange={v=>update(i,{outcome:v as Attempt['outcome']})}
+          options={[{value:'unverified',label:'Unverified'},{value:'failed',label:'Failed'},{value:'resolved',label:'Resolved'}]}
+        /></label>
         <label>{step.outcome==='resolved'?'How did you verify the fix?':'Observed result'}<textarea required maxLength={2000} value={step.result} onChange={e=>update(i,{result:e.target.value})}/></label>
       </fieldset>)}
       {steps.length<30 && <button type="button" className="secondary" onClick={()=>setSteps([...steps,blank()])}><Plus size={16}/>Add attempt</button>}

@@ -13,6 +13,7 @@ import { Browse, Timeline } from './pages/Browse'
 import { Privacy, Settings } from './pages/Preferences'
 import { Graph } from './pages/Graph'
 import { Panel, Editor, Recovery } from './components/Workspace'
+import { SourcePicker } from './components/SourcePicker'
 import { ocrSamples, samples } from './services/samples'
 import { storage } from './services/storage'
 import { extension } from './services/browser'
@@ -44,7 +45,7 @@ export function App() {
   const [cached,setCached]=useState(false)
   const [browserOptIn,setBrowserOptIn]=useState(false)
   const [ocrStatus,setOcrStatus]=useState('On demand')
-  const useIndexedDB=!extension && (import.meta.env.PROD || browserOptIn)
+  const useIndexedDB=!extension && (import.meta.env.PROD || browserOptIn || Boolean(window.engramDesktop))
   const browser=useBrowserMemory(useIndexedDB)
   useEffect(()=>{
     if (!extension && aiStatus.state==='idle') void hasCachedWeights().then(setCached).catch(()=>setCached(false))
@@ -95,10 +96,14 @@ export function App() {
         setDialog(undefined)
       }
       if (event.key===null || event.key==='engram.preferences') setPrefs(storage.preferences())
+      if (event.key==='engram.browser.updated') {
+        if (useIndexedDB) void browser.refresh(true)
+        else setBrowserOptIn(true)
+      }
     }
     window.addEventListener('storage',refresh)
     return ()=>window.removeEventListener('storage',refresh)
-  },[])
+  },[useIndexedDB,browser.refresh])
   useEffect(()=>{
     function shortcut(e:KeyboardEvent) {
       if (e.key==='Escape') setMobile(false)
@@ -244,7 +249,7 @@ export function App() {
       setDialog({kind:'edit',row})
     }
   }
-  const intelligenceSetup=!local && !extension && <section className="box stack" aria-label="On-device AI">
+  const intelligenceSetup=!local && !extension && <section className="box stack page-card" aria-label="On-device AI">
     <h2>On-device AI</h2>
     <p>Semantic search downloads about 23 MB of model weights plus the browser runtime. OCR loads when you try a screenshot. Processing stays on this device.</p>
     <p role="status">Semantic search · {{idle:(cached?'Downloaded':'Not downloaded')+' · Keyword fallback',loading:'Loading',downloading:'Downloading'+(aiStatus.loaded!==undefined?' '+Math.min(100,Math.round(aiStatus.loaded/model.bytes*100))+'%':''),ready:'Ready',failed:'Failed · Keyword fallback'}[aiStatus.state]} · OCR {ocrStatus}</p>
@@ -259,6 +264,7 @@ export function App() {
     </NavLink>)
   }
   return <div className={'shell'+(collapsed?' compact':'')+(mobile?' mobile':'')+(reduced?' reduced':'')}>
+    <SourcePicker/>
     {mobile && <button aria-label="Dismiss menu" className="shade" onClick={()=>setMobile(false)}/>}
     <aside>
       <div className="brand"><img src="./engram.svg" alt="ENGRAM"/><span>ENGRAM</span>
@@ -293,7 +299,6 @@ export function App() {
         {pending && <p role="status">{local?'Saving to the local engine…':'Updating browser storage…'}</p>}
         <motion.div key={page+sample} initial={reduced?false:{opacity:0,y:4}} animate={{opacity:1,y:0}} transition={{duration:reduced?0:.16}}>
           {page==='/' && <Home name={prefs.name} library={library} search={search} intelligenceSetup={intelligenceSetup} personal={()=>setSample(false)}/>}
-          {page==='/settings' && intelligenceSetup}
           {page==='/debug' && <DebugMemory sample={sample} sessions={recorder.sessions}/>}
           {(page==='/search'||page==='/workspaces') && <Browse library={library} query={query} search={search} view={prefs.view} workspace={page==='/workspaces'}/>}
           {page==='/timeline' && <Timeline library={library}/>}
@@ -308,7 +313,7 @@ export function App() {
             setCached(false)
             setOcrStatus('On demand')
           }:undefined}/>}
-          {page==='/settings' && <Settings prefs={prefs} save={p=>{
+          {page==='/settings' && <Settings intelligenceSetup={intelligenceSetup} prefs={prefs} save={p=>{
             try {
               storage.setPreferences(p)
               setPrefs(p)

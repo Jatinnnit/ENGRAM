@@ -2,14 +2,17 @@ import { useState, useEffect } from 'react'
 import type { Match } from '../services/engine'
 import { ChevronLeft, ChevronRight, Grid2X2, List, Search } from 'lucide-react'
 import { Card, Empty } from '../components/Memory'
+import { Select } from '../components/Select'
 import { clock, day, domains, matches } from '../utils/memory'
 import type { Library, Preferences, Session } from '../types'
 
 function DomainFilter({rows,value,change}:{rows:Session[],value:string,change:(v:string)=>void}) {
-  return <select aria-label="Domain" value={value} onChange={e=>change(e.target.value)}>
-    <option value="">All domains</option>
-    {domains(rows).sort().map(host=><option key={host}>{host}</option>)}
-  </select>
+  return <Select
+    ariaLabel="Domain"
+    value={value}
+    onChange={change}
+    options={[{value:'',label:'All domains'},...domains(rows).sort().map(host=>({value:host,label:host}))]}
+  />
 }
 export function Browse({library,query,search,view,workspace}:{library:Library,query:string,search:(q:string)=>void,view:Preferences['view'],workspace:boolean}) {
   const [layout,setLayout] = useState(view)
@@ -55,9 +58,16 @@ export function Browse({library,query,search,view,workspace}:{library:Library,qu
     <div className="filters">
       <input type="date" aria-label="Filter by date" value={date} onChange={e=>setDate(e.target.value)}/>
       <DomainFilter rows={library.rows} value={host} change={setHost}/>
-      <select aria-label="Sort" value={active?sort:oldest?'old':'new'} onChange={e=>{setSort(e.target.value);setOldest(e.target.value==='old')}}>
-        {active && <option value="relevance">Relevance</option>}<option value="new">Newest first</option><option value="old">Oldest first</option>
-      </select>
+      <Select
+        ariaLabel="Sort"
+        value={active?sort:oldest?'old':'new'}
+        onChange={v=>{setSort(v);setOldest(v==='old')}}
+        options={[
+          ...(active?[{value:'relevance',label:'Relevance'}]:[]),
+          {value:'new',label:'Newest first'},
+          {value:'old',label:'Oldest first'},
+        ]}
+      />
       <button className="text-btn" onClick={reset}>Clear filters</button>
       <div className="flex ml-auto">
         <button className="icon" aria-label="Grid view" aria-pressed={layout==='grid'} onClick={()=>setLayout('grid')}><Grid2X2 size={17}/></button>

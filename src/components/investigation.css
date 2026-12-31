@@ -12,7 +12,7 @@
 .iv-focused .iv-node {font-size:15px;padding:18px}
 .iv-focused .iv-error {border-color:var(--light)}
 .investigation[tabindex] {scroll-margin-top:20px;outline:none}
-.iv-node span {color:#91c7fc; font-size:12px; font-weight:650; margin-bottom:6px}
+.iv-node span {color:#91c7fc; font-size:12px; font-weight:600; margin-bottom:6px}
 .iv-error span {color:var(--light)}
 .iv-failed span {color:#ff9aa4}
 .iv-resolved span {color:var(--green)}

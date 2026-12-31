@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Circle, Pause, Play, Square, Trash2 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Panel } from '../components/Workspace'
+import { Select } from '../components/Select'
 import { Comparison } from '../components/InvestigationViews'
 import { focusApi, elapsed, demo } from '../services/focus'
 import { valid } from '../services/storage'
 import { clock, stamp } from '../utils/memory'
 import type { FocusSession, Frame, Library, Session } from '../types'
 import type { useFocus } from '../hooks/useFocus'
+import './layoutPages.css'
 
 type Recorder = ReturnType<typeof useFocus>
 
@@ -37,8 +39,8 @@ function Setup({recorder:r,close}:{recorder:Recorder,close:()=>void}) {
     }}>
       <label>Session title<input name="title" autoFocus required maxLength={200} pattern=".*\S.*"/></label>
       <label>Task description · optional<textarea name="note" maxLength={4000}/></label>
-      <label>Duration<select name="duration">{[5,15,30,60].map(m=><option key={m} value={m}>{m} minutes</option>)}</select></label>
-      <label>Capture interval<select name="interval" defaultValue="15">{[10,15,30].map(s=><option key={s} value={s}>{s} seconds</option>)}</select></label>
+      <label>Duration<Select fullWidth ariaLabel="Duration" name="duration" defaultValue="5" options={[5,15,30,60].map(m=>({value:String(m),label:`${m} minutes`}))}/></label>
+      <label>Capture interval<Select fullWidth ariaLabel="Capture interval" name="interval" defaultValue="15" options={[10,15,30].map(s=>({value:String(s),label:`${s} seconds`}))}/></label>
       <p>Choose one tab or window in the browser prompt. ENGRAM checks for changes and processes screenshots locally. Sensitive content visible in that source may be saved. Audio is off.</p>
       <p>Pause stops new screenshots while sharing stays open. Stop ends sharing and lets you review captures before retaining them.</p>
       <div className="flex gap-3"><button className="primary">Start</button><button type="button" className="secondary" onClick={close}>Cancel</button></div>
@@ -206,18 +208,24 @@ export function Focus({recorder:r,library,personal,available}:{recorder:Recorder
     return <Replay key={selected.id} session={selected} recorder={r} library={{...library,rows}}/>
   }
   return <>
-    <h1>Focus Sessions</h1>
-    <div className="filters">
-      <button className="primary" disabled={!available||!!r.active||r.starting} onClick={()=>setSetup(true)}>Start Focus Session</button>
-      {!available && <p>Start the local engine with OCR to capture a session.</p>}
-      {r.starting && <button onClick={()=>r.finish()}>Cancel browser sharing request</button>}
+    <div className="focus-head">
+      <h1>Focus Sessions</h1>
+      <div className="focus-head-actions">
+        {!available && <p>Start the local engine with OCR to capture a session.</p>}
+        {r.starting && <button className="secondary" onClick={()=>r.finish()}>Cancel browser sharing request</button>}
+        <button className="primary" disabled={!available||!!r.active||r.starting} onClick={()=>setSetup(true)}>Start Focus Session</button>
+      </div>
     </div>
-    {sessions.map(s=><section className="box stack" key={s.id}>
-      <h2>{s.title}</h2>
-      <p>{s.demo?'Synthetic demo · Read-only':s.status==='review'?'Awaiting review':s.status==='active'?'Active':'Saved'} · {s.frames.length} screenshots · {stamp(s.start)}</p>
-      {s.status!=='active'?<button className="secondary" onClick={()=>setParams({id:s.id})}>{s.status==='review'?'Review captures':'Replay session'}</button>:
-        !r.active && <button className="secondary" onClick={()=>focusApi.stop(s.id).then(r.update)}>End session and review</button>}
-    </section>)}
+    <div className="focus-list">
+      {sessions.map(s=><section className="box focus-card" key={s.id}>
+        <div className="focus-card-copy">
+          <h2>{s.title}</h2>
+          <p>{s.demo?'Synthetic demo · Read-only':s.status==='review'?'Awaiting review':s.status==='active'?'Active':'Saved'} · {s.frames.length} screenshots · {stamp(s.start)}</p>
+        </div>
+        {s.status!=='active'?<button className="secondary" onClick={()=>setParams({id:s.id})}>{s.status==='review'?'Review captures':'Replay session'}</button>:
+          !r.active && <button className="secondary" onClick={()=>focusApi.stop(s.id).then(r.update)}>End session and review</button>}
+      </section>)}
+    </div>
     {setup && <Setup recorder={r} close={()=>setSetup(false)}/>}
   </>
 }

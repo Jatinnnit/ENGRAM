@@ -1,0 +1,183 @@
+.page-grid {
+  display: grid;
+  gap: 18px;
+  align-items: stretch;
+}
+
+.page-grid-2,
+.settings-grid,
+.privacy-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.privacy-col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  height: 100%;
+}
+
+.privacy-col > .page-col-card:last-child {
+  flex: 1;
+}
+
+.box.page-card {
+  max-width: none;
+  margin-bottom: 0;
+  padding: 24px;
+  height: 100%;
+}
+
+.box.page-col-card {
+  max-width: none;
+  margin-bottom: 0;
+  padding: 24px;
+}
+
+.page-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.page-card > .primary,
+.page-card > .secondary,
+.page-card > .danger,
+.page-col-card > .primary,
+.page-col-card > .secondary,
+.page-col-card > .danger {
+  align-self: flex-start;
+}
+
+.privacy-storage-footer {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.privacy-storage-footer > .danger {
+  align-self: flex-start;
+}
+
+.privacy-meta {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.privacy-workspaces {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.privacy-workspace-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.privacy-workspace-row > div {
+  min-width: 0;
+}
+
+.privacy-workspace-row > div > p {
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.focus-head h1 {
+  margin: 0;
+}
+
+.focus-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.focus-head-actions p {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
+}
+
+.focus-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.box.focus-card {
+  max-width: none;
+  margin: 0;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.focus-card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.focus-card-copy h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.focus-card-copy p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-card > button {
+  flex: none;
+}
+
+@media (max-width: 920px) {
+  .page-grid-2,
+  .settings-grid,
+  .privacy-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .focus-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .focus-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
