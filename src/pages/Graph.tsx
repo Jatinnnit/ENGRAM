@@ -106,9 +106,9 @@ function WorkspaceGraph({library}:{library:Library}) {
   },[])
   return <div onKeyDown={e=>{if(e.key==='Escape')reset()}}>
     <h1>Memory Graph</h1>
-    <div className="filters">
-      {Object.entries(colors).map(([kind,color])=><span className="legend" key={kind}><i style={{background:color}}/>{kind}</span>)}
-      <div className="flex ml-auto items-center">
+    <div className="filters graph-filters">
+      <div className="graph-legend flex items-center gap-4 flex-wrap">{Object.entries(colors).map(([kind,color])=><span className="legend" key={kind}><i style={{background:color}}/>{kind}</span>)}</div>
+      <div className="graph-zoom flex items-center">
         <button className="icon" aria-label="Zoom out" disabled={view.zoom<=.5} onClick={()=>setView(v=>magnify(v,1/1.2))}><Minus size={16}/></button>
         <output className="graph-scale">{Math.round(view.zoom*100)}%</output>
         <button className="icon" aria-label="Zoom in" disabled={view.zoom>=5} onClick={()=>setView(v=>magnify(v,1.2))}><Plus size={16}/></button>

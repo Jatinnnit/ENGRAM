@@ -84,9 +84,11 @@ export function DebugMemory({sample,sessions}:{sample:boolean,sessions:FocusSess
       <textarea aria-label="Check an error" value={text} maxLength={8000} onChange={e=>check(e.target.value)} placeholder="HTTP 401 Unauthorized · Session cookie missing…"/>
       <div className="dm-buttons">
         {sample && <><span className="muted">Try</span>
-          <button onClick={()=>check('HTTP 401 Unauthorized. Session cookie missing.')}>Missing cookie</button>
-          <button onClick={()=>check('HTTP 401 Unauthorized: JWT expired')}>Expired token</button>
-          <button onClick={()=>check('HTTP 401 Unauthorized')}>Status only</button></>}
+          {([
+            ['Missing cookie','HTTP 401 Unauthorized. Session cookie missing.'],
+            ['Expired token','HTTP 401 Unauthorized: JWT expired'],
+            ['Status only','HTTP 401 Unauthorized']
+          ] as const).map(([label,value])=><button key={label} aria-pressed={text===value} onClick={()=>check(value)}>{label}</button>)}</>}
         {!!text && <button onClick={()=>check('')}>Clear</button>}
       </div>
       {text.trim() && <div className="dm-results" aria-live="polite">
@@ -100,7 +102,12 @@ export function DebugMemory({sample,sessions}:{sample:boolean,sessions:FocusSess
     {message && <p role="alert">{message}</p>}
     <div className="dm-row dm-tabs">
       <h2>Investigations <span>{rows.length}</span></h2>
-      <button className="secondary" aria-pressed={graph} onClick={()=>setGraph(!graph)}><Network size={16}/>{graph?'Case list':'View graph'}</button>
+      <div className="dm-buttons">
+        {sample && <button className="text-btn" onClick={async()=>{
+          if(confirm('Replace demo cases with the original examples?')) try{await commit(demoIncidents);check('')}catch(err){setMessage(String(err))}
+        }}>Reset demo cases</button>}
+        <button className="secondary" aria-pressed={graph} onClick={()=>setGraph(!graph)}><Network size={16}/>{graph?'Case list':'View graph'}</button>
+      </div>
     </div>
     {graph?<MemoryGraph incidents={rows} onSelect={select}/>:!selected?<section className="dm-empty"><h2>No cases yet</h2><p>Record your first error or import a teammate’s capsule. During a Focus Session, ENGRAM checks new captures against personal cases.</p></section>:
       <div className="dm-layout">
@@ -137,8 +144,5 @@ export function DebugMemory({sample,sessions}:{sample:boolean,sessions:FocusSess
       </div>}
     {(mode==='edit'||mode==='new'||mode==='add') && <CaseEditor row={mode==='new'?newCase:selected} sample={sample} add={mode==='add'} close={()=>setMode(undefined)} save={save}/>}
     {(mode==='export'||mode==='import') && <Capsule incident={mode==='export'?selected:undefined} onClose={()=>setMode(undefined)} onImport={save}/>}
-    {sample && <button className="text-btn mt-5" onClick={async()=>{
-      if(confirm('Replace demo cases with the original examples?')) try{await commit(demoIncidents);check('')}catch(err){setMessage(String(err))}
-    }}>Reset demo cases</button>}
   </div>
 }

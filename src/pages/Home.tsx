@@ -31,7 +31,7 @@ export function Home({library,name,search,intelligenceSetup,personal}:{library:L
   const demoEvidence = library.sample && rows.find(row=>row.title==='Authentication failure' && row.img)
   const demoWorkspace = library.sample && rows.find(row=>row.title==='Debug the login error')
   const hour = new Date().getHours()
-  return <>
+  return <div className="home-flow">
     <h1>Good {hour<12?'morning':hour<17?'afternoon':'evening'}{name?', '+name:''}</h1>
     <ErrorDesk sample={library.sample} personal={personal}/>
     <div className="search home-search">
@@ -63,7 +63,7 @@ export function Home({library,name,search,intelligenceSetup,personal}:{library:L
         <p className="line-clamp-2">{latest.note || latest.ocr || 'No stopping point saved.'}</p>
         {latest.next && <div className="next"><ArrowRight size={16}/><span className="line-clamp-2">{latest.next}</span></div>}
         <Resources row={latest}/>
-        <div className="flex gap-3 flex-wrap mt-5">
+        <div className="hero-actions">
           <button className="primary" onClick={()=>review(latest)}><Play size={16} fill="currentColor"/>Resume workspace</button>
           <button className="secondary" onClick={()=>review(latest)}>View details<ArrowUpRight size={16}/></button>
         </div>
@@ -80,5 +80,5 @@ export function Home({library,name,search,intelligenceSetup,personal}:{library:L
       <div className="section-title"><h2>Recent memories</h2><Link to="/workspaces">View all <ArrowRight size={15}/></Link></div>
       <div className="cards">{rows.slice(1,7).map((row,i)=><Card key={i} row={row} library={library}/>)}</div>
     </>}
-  </>
+  </div>
 }
