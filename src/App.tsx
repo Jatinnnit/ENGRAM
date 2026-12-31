@@ -263,7 +263,7 @@ export function App() {
       <Icon size={19}/><span>{label}</span>
     </NavLink>)
   }
-  return <div className={'shell'+(collapsed?' compact':'')+(mobile?' mobile':'')+(reduced?' reduced':'')}>
+  return <div className={'shell'+(collapsed?' compact':'')+(mobile?' mobile':'')+(reduced?' reduced':'')+(window.engramDesktop?' desktop-app':'')}>
     <SourcePicker/>
     {mobile && <button aria-label="Dismiss menu" className="shade" onClick={()=>setMobile(false)}/>}
     <aside>

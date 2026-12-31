@@ -64,6 +64,10 @@ nav a.active {background:#33231d; color:#ff9670; box-shadow:inset 0 1px 0 #fffff
 .local small {margin-left:auto; color:#92929d}
 .content {margin-left:var(--rail)}
 header {height:68px; gap:12px; border-bottom:1px solid var(--border); padding:0 clamp(20px,3vw,56px)}
+.desktop-app header {position:sticky; top:0; z-index:4; height:68px; background:var(--bg); padding-right:156px; -webkit-app-region:drag}
+.desktop-app .brand {-webkit-app-region:drag}
+.desktop-app :is(header, .brand) :is(button, a, input, kbd) {-webkit-app-region:no-drag}
+@media (max-width:800px) {.desktop-app header {height:68px; padding-right:148px}}
 header strong {font-size:15px; font-weight:600}
 .mode {color:#ffa585; padding:5px 10px; border-radius:20px; border:1px solid #53362b; font-size:12px; background:#2c1f1a}
 .mode i {background:var(--light)}
