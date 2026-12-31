@@ -1,0 +1,40 @@
+.investigation {container-type:inline-size; min-width:0; margin-block:18px}
+.investigation h2,.iv-node span {display:flex; align-items:center; gap:8px}
+.investigation h2 svg {color:var(--light)}
+.investigation p {font-size:13px; margin:5px 0 12px}
+.iv-map,.iv-compare,.iv-path {display:grid; align-items:center; gap:24px; grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.iv-map,.iv-moment {border:1px solid var(--border); border-radius:14px; padding:16px; margin-top:12px}
+.iv-map {background:radial-gradient(#353535 1px, transparent 1px) 0 0/16px 16px}
+.iv-branches {display:grid; gap:12px; border-left:1px solid #776052; padding-left:24px}
+.iv-node {position:relative; display:block; background:var(--surface); border:1px solid #474747; font-size:13px; padding:12px; border-radius:10px; overflow-wrap:anywhere; text-align:left}
+.iv-node:hover {background:var(--elevated); border-color:var(--light)}
+.iv-focused {border-color:#82523d}
+.iv-focused .iv-node {font-size:15px;padding:18px}
+.iv-focused .iv-error {border-color:var(--light)}
+.investigation[tabindex] {scroll-margin-top:20px;outline:none}
+.iv-node span {color:#91c7fc; font-size:12px; font-weight:650; margin-bottom:6px}
+.iv-error span {color:var(--light)}
+.iv-failed span {color:#ff9aa4}
+.iv-resolved span {color:var(--green)}
+.iv-unverified span {color:#f4c470}
+.iv-path,.iv-compare {grid-template-columns:repeat(2,minmax(0,1fr))}
+.iv-node::before,.iv-error::after {content:''; position:absolute; top:50%; right:100%; width:26px; border-top:1px solid #776052}
+.iv-error::before {display:none}
+.iv-error::after {left:100%}
+.iv-compare {gap:12px; align-items:stretch}
+.iv-moment {display:flex; flex-direction:column; background:var(--surface); margin:0; font-size:13px}
+.iv-moment label {display:flex; align-items:center; gap:10px; color:var(--muted); margin-bottom:10px}
+.iv-moment select {flex:1; min-width:0}
+.iv-moment pre {white-space:pre-wrap; overflow-wrap:anywhere; padding:12px; background:var(--bg); border-radius:8px; flex:1}
+.iv-moment:last-child mark {background:#144d3b}
+@container (max-width:700px) {
+  .iv-map,.iv-compare {grid-template-columns:minmax(0,1fr); gap:12px}
+  .iv-error::after {left:24px; top:100%; width:0; height:14px; border-left:1px solid #776052}
+  .iv-branches {margin-left:24px}
+}
+@container (max-width:440px) {
+  .iv-path {grid-template-columns:minmax(0,1fr); gap:6px}
+  .iv-path .iv-node:last-child::before {left:24px; top:-8px; height:8px; width:0; border-left:1px solid #776052}
+  .iv-branches {padding-left:12px}
+  .iv-node::before {width:14px}
+}
