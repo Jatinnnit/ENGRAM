@@ -27,7 +27,8 @@ declare global {
       dismissQuick(): void
       showDashboard(): void
       openQuick?(): void
-      movePet?(dx: number, dy: number): void
+      startPetDrag?(): void
+      endPetDrag?(allowClick: boolean): void
       setPetVisible?(visible: boolean): void
       sendPetMood?(mood: import('../services/companions').CompanionMood): void
       showPetMenu?(): void

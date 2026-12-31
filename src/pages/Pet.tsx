@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { findCompanion, type CompanionMood } from '../services/companions'
 import { storage } from '../services/storage'
 import { CompanionSprite } from '../components/Companion'
@@ -7,7 +7,8 @@ export function Pet() {
   const api = window.engramDesktop!
   const [prefs, setPrefs] = useState(storage.preferences)
   const [mood, setMood] = useState<CompanionMood>('idle')
-  const drag = useRef<{ startX: number; startY: number; moved: boolean } | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const activeDrag = useRef(false)
 
   useEffect(() => {
     const prevRoot = document.documentElement.style.background
@@ -32,6 +33,35 @@ export function Pet() {
 
   useEffect(() => api.onPetMood?.(next => setMood(next)), [api])
 
+  const finishDrag = useCallback((allowClick: boolean) => {
+    if (!activeDrag.current) return
+    activeDrag.current = false
+    setDragging(false)
+    api.endPetDrag?.(allowClick)
+  }, [api])
+
+  useEffect(() => {
+    const onPointerUp = (e: PointerEvent) => {
+      if (e.button === 0) finishDrag(true)
+    }
+    const onPointerCancel = () => finishDrag(false)
+    const onPointerMove = (e: PointerEvent) => {
+      if (activeDrag.current && (e.buttons & 1) === 0) finishDrag(false)
+    }
+    const onBlur = () => finishDrag(false)
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerCancel)
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('pointercancel', onPointerCancel)
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('blur', onBlur)
+      if (activeDrag.current) api.endPetDrag?.(false)
+    }
+  }, [api, finishDrag])
+
   const spec = findCompanion(prefs.companion ?? 'ember-spirit')
   if (!spec || prefs.companionDesktop === false) return null
 
@@ -44,41 +74,28 @@ export function Pet() {
         height: '100vh',
         display: 'grid',
         placeItems: 'end center',
-        paddingBottom: 10,
+        paddingBottom: 12,
         background: 'transparent',
         userSelect: 'none',
-        cursor: 'grab',
+        cursor: dragging ? 'grabbing' : 'grab',
       }}
-      title={`${label} — click for Quick Access, drag to move`}
+      title={`${label} — click for Quick Access, drag to move, right-click for menu`}
+      onDragStart={e => e.preventDefault()}
       onPointerDown={e => {
         if (e.button !== 0) return
-        e.currentTarget.setPointerCapture(e.pointerId)
-        drag.current = { startX: e.screenX, startY: e.screenY, moved: false }
-      }}
-      onPointerMove={e => {
-        if (!drag.current) return
-        const dx = e.screenX - drag.current.startX
-        const dy = e.screenY - drag.current.startY
-        if (!drag.current.moved && Math.hypot(dx, dy) < 4) return
-        drag.current.moved = true
-        drag.current.startX = e.screenX
-        drag.current.startY = e.screenY
-        api.movePet?.(dx, dy)
-      }}
-      onPointerUp={e => {
-        if (!drag.current) return
-        const moved = drag.current.moved
-        drag.current = null
-        e.currentTarget.releasePointerCapture(e.pointerId)
-        if (!moved) api.openQuick?.()
+        e.preventDefault()
+        activeDrag.current = true
+        setDragging(true)
+        api.startPetDrag?.()
       }}
       onContextMenu={e => {
         e.preventDefault()
+        finishDrag(false)
         api.showPetMenu?.()
       }}
     >
-      <div style={{ filter: 'drop-shadow(0 8px 16px rgba(0, 0, 0, 0.55))' }}>
-        <CompanionSprite key={mood} id={spec.id} mood={mood} size={108} />
+      <div style={{ filter: 'drop-shadow(0 6px 12px rgba(0, 0, 0, 0.5))', pointerEvents: 'none' }}>
+        <CompanionSprite key={mood} id={spec.id} mood={mood} size={100} />
       </div>
     </div>
   )
