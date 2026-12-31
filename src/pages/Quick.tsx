@@ -9,6 +9,8 @@ import { browserMemory } from '../services/browserMemory'
 import { storage } from '../services/storage'
 import { SourcePicker } from '../components/SourcePicker'
 import { Select } from '../components/Select'
+import { CompanionSprite } from '../components/Companion'
+import { findCompanion, type CompanionMood } from '../services/companions'
 import type { Session } from '../types'
 import './quick.css'
 
@@ -31,6 +33,12 @@ export function Quick(){
   const savePanel=useRef<HTMLDivElement>(null)
   const hash=useDiagnostic(text)
   const match=text.trim() && rows?matchIncidents(text,rows,hash)[0]:undefined
+  const companionSpec = findCompanion(storage.preferences().companion ?? 'ember-spirit')
+  const quickMood: CompanionMood = message.startsWith('Saved') || message.startsWith('Created')
+    ? 'resolved'
+    : text.trim()
+      ? (match?.kind === 'strong' ? 'match' : 'ambiguous')
+      : 'idle'
 
   const loadWorkspaces = useCallback(async () => {
     try {
@@ -145,7 +153,7 @@ export function Quick(){
     <div className="quick-bar"><img src="./engram.svg" alt=""/>ENGRAM <span>Quick access</span>
       <button className="icon ml-auto" aria-label="Close quick access" onClick={()=>api.dismissQuick()}><X size={17}/></button></div>
     <div className="quick-content">
-      <div className="flex items-center justify-between"><h2 className="flex items-center gap-2"><Fingerprint size={19}/>Check a past fix</h2>
+      <div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2">{companionSpec ? <CompanionSprite id={companionSpec.id} mood={quickMood} size={40} /> : <Fingerprint size={19}/>}Check a past fix</h2>
         {!image && <button className="mode" disabled={busy} onClick={()=>{
           edit(sample?'':'HTTP 401 Unauthorized. Session cookie missing.')
           setSample(!sample)

@@ -4,7 +4,7 @@ const { execFile } = require('node:child_process')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const origin = 'http://127.0.0.1:8765'
-let dashboard, quick, tray, pendingPick = null, quitting = false
+let dashboard, quick, pet, tray, pendingPick = null, petDrag = null, quitting = false
 
 function trusted(url) {
   return typeof url === 'string' && url.startsWith(origin + '/') && URL.canParse(url)
@@ -215,6 +215,114 @@ async function chooseSource(request) {
   })
 }
 
+const PET_SIZE = 128
+
+function clampPetToWorkArea(x, y) {
+  const area = screen.getDisplayNearestPoint({
+    x: Math.round(x + PET_SIZE / 2),
+    y: Math.round(y + PET_SIZE / 2),
+  }).workArea
+  const minX = area.x
+  const maxX = Math.max(minX, area.x + area.width - PET_SIZE)
+  const minY = area.y
+  const maxY = Math.max(minY, area.y + area.height - PET_SIZE)
+  return [
+    Math.min(Math.max(Math.round(x), minX), maxX),
+    Math.min(Math.max(Math.round(y), minY), maxY),
+  ]
+}
+
+function movePetBounds(win, x, y) {
+  const [cx, cy] = clampPetToWorkArea(x, y)
+  win.setBounds({ x: cx, y: cy, width: PET_SIZE, height: PET_SIZE })
+  return [cx, cy]
+}
+
+function resetPetPosition() {
+  if (!pet) return
+  const area = screen.getPrimaryDisplay().workArea
+  movePetBounds(pet, area.x + area.width - PET_SIZE - 24, area.y + area.height - PET_SIZE - 4)
+}
+
+function stopPetDrag(allowClick = false) {
+  if (!petDrag) return
+  const drag = petDrag
+  petDrag = null
+  if (drag.timer) clearInterval(drag.timer)
+  if (allowClick && !drag.moved) openQuick()
+}
+
+function startPetDrag() {
+  if (!pet) return
+  stopPetDrag(false)
+  const cursor = screen.getCursorScreenPoint()
+  const { x: wx, y: wy } = pet.getBounds()
+  const ox = cursor.x - wx
+  const oy = cursor.y - wy
+  let lastX = wx
+  let lastY = wy
+  const drag = {
+    startX: cursor.x,
+    startY: cursor.y,
+    moved: false,
+    timer: setInterval(() => {
+      if (!pet || pet.isDestroyed() || petDrag !== drag) { stopPetDrag(false); return }
+      const pt = screen.getCursorScreenPoint()
+      if (!drag.moved && Math.hypot(pt.x - drag.startX, pt.y - drag.startY) >= 5) {
+        drag.moved = true
+      }
+      if (!drag.moved) return
+      const [nx, ny] = clampPetToWorkArea(pt.x - ox, pt.y - oy)
+      if (nx !== lastX || ny !== lastY) {
+        lastX = nx
+        lastY = ny
+        pet.setBounds({ x: nx, y: ny, width: PET_SIZE, height: PET_SIZE })
+      }
+    }, 16),
+  }
+  petDrag = drag
+}
+
+function createPetWindow() {
+  const area = screen.getPrimaryDisplay().workArea
+  const [cx, cy] = clampPetToWorkArea(area.x + area.width - PET_SIZE - 24, area.y + area.height - PET_SIZE - 4)
+  const win = new BrowserWindow({
+    show: false, title: 'ENGRAM Buddy', width: PET_SIZE, height: PET_SIZE, x: cx, y: cy,
+    frame: false, transparent: true, backgroundColor: '#00000000',
+    alwaysOnTop: true, skipTaskbar: true, resizable: false, maximizable: false,
+    minimizable: false, fullscreenable: false, hasShadow: false,
+    webPreferences: {
+      sandbox: true, contextIsolation: true, nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.cjs'),
+    },
+  })
+  win.setAlwaysOnTop(true, 'floating')
+  win.removeMenu()
+  win.on('blur', () => stopPetDrag(false))
+  win.on('hide', () => stopPetDrag(false))
+  win.on('close', event => {
+    stopPetDrag(false)
+    if (!quitting) {
+      event.preventDefault()
+      win.hide()
+    }
+  })
+  win.loadURL(origin + '/#/pet').catch(() => {})
+  return win
+}
+
+function showPet(visible) {
+  if (!visible) { stopPetDrag(false); pet?.hide(); return }
+  if (!pet) {
+    pet = createPetWindow()
+    pet.once('ready-to-show', () => pet?.showInactive())
+  } else {
+    const { x, y } = pet.getBounds()
+    movePetBounds(pet, x, y)
+    pet.showInactive()
+  }
+}
+
 function start() {
   session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
     chooseSource(request).then(
@@ -223,13 +331,47 @@ function start() {
     )
   })
   dashboard = createWindow(false)
-  dashboard.once('ready-to-show', showDashboard)
-  const allowed = event => [dashboard, quick].some(win => win && event.sender === win.webContents &&
+  dashboard.once('ready-to-show', () => {
+    showDashboard()
+    dashboard.webContents.executeJavaScript(`(() => {
+      try {
+        const p = JSON.parse(localStorage.getItem('engram.preferences') || '{}');
+        return p.companion !== 'none' && p.companionDesktop !== false;
+      } catch { return true; }
+    })()`).then(visible => { if (visible) showPet(true) }).catch(() => showPet(true))
+  })
+  const allowed = event => [dashboard, quick, pet].some(win => win && event.sender === win.webContents &&
     event.senderFrame === win.webContents.mainFrame && trusted(event.senderFrame?.url))
   ipcMain.on('dismiss-quick', event => {
     if (allowed(event) && event.sender === quick?.webContents) quick.hide()
   })
   ipcMain.on('show-dashboard', event => { if (allowed(event)) showDashboard() })
+  ipcMain.on('open-quick', event => { if (allowed(event)) openQuick() })
+  ipcMain.on('pet-drag-start', event => {
+    if (allowed(event) && event.sender === pet?.webContents) startPetDrag()
+  })
+  ipcMain.on('pet-drag-end', (event, allowClick) => {
+    if (allowed(event) && event.sender === pet?.webContents) stopPetDrag(Boolean(allowClick))
+  })
+  ipcMain.on('set-pet-visible', (event, visible) => {
+    if (allowed(event)) showPet(Boolean(visible))
+  })
+  ipcMain.on('send-pet-mood', (event, mood) => {
+    if (!allowed(event) || !pet || typeof mood !== 'string') return
+    if (trusted(pet.webContents.getURL())) pet.webContents.send('pet-mood', mood)
+  })
+  ipcMain.on('show-pet-menu', event => {
+    if (!allowed(event) || !pet) return
+    stopPetDrag(false)
+    Menu.buildFromTemplate([
+      { label: 'Quick Access (Ctrl+Shift+E)', click: () => openQuick() },
+      { label: 'Check clipboard (Ctrl+Shift+D)', click: () => openQuick(true) },
+      { label: 'Show dashboard', click: showDashboard },
+      { type: 'separator' },
+      { label: 'Reset buddy position', click: resetPetPosition },
+      { label: 'Hide desktop buddy', click: () => pet?.hide() },
+    ]).popup({ window: pet })
+  })
   ipcMain.on('capture-picker-select', (event, requestId, sourceId) => {
     if (!allowed(event) || !pendingPick || pendingPick.requestId !== requestId) return
     if (event.sender !== pendingPick.owner.webContents) return
@@ -253,6 +395,7 @@ function start() {
   })
   tray.setContextMenu(Menu.buildFromTemplate([
     {label: 'Show / hide dashboard', click: toggleDashboard}, ...actions,
+    {label: 'Show / hide desktop buddy', click: () => showPet(!(pet?.isVisible()))},
     {type: 'separator'}, {label: 'Quit ENGRAM', click: () => app.quit()},
   ]))
   app.on('activate', showDashboard)
@@ -261,7 +404,7 @@ function start() {
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => { if (dashboard) showDashboard() })
-  app.on('before-quit', () => { quitting = true })
+  app.on('before-quit', () => { quitting = true; stopPetDrag(false) })
   app.on('will-quit', () => {
     globalShortcut.unregisterAll()
     tray?.destroy()

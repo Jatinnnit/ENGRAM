@@ -7,6 +7,7 @@ import { localDev } from '../services/engine'
 import { commandFeed, emptyFeed, fromRun, changes, priorFix, removeRuns, staleReason, type Investigation } from '../services/commandRuns'
 import './errorDesk.css'
 import { useDiagnostic } from '../hooks/useDiagnostic'
+import { clearCompanionSignal, signalCompanion } from '../services/companions'
 
 const examples=[
   ['Missing cookie','[12:30:05] GET /auth/callback HTTP 401 Unauthorized. Session cookie missing.'],
@@ -46,6 +47,12 @@ export function ErrorDesk({sample,personal}:{sample:boolean,personal:()=>void}){
   const matches=useMemo(()=>text.trim() && rows?matchIncidents(text,rows,digest):[],[text,rows,digest])
   const best=matches.find(m=>m.kind==='strong')?.incident
   const current=best && staleReason(best,items)
+  useEffect(()=>{
+    if (!text.trim() || !rows) { clearCompanionSignal(); return }
+    if (best) signalCompanion('match', `Match: ${best.title}`)
+    else if (matches.length) signalCompanion('ambiguous', matches[0].reason)
+    else signalCompanion('ambiguous', 'No reliable match yet')
+  },[text,rows,best,matches])
   const saved=new Map(rows?.filter(row=>row.runId).map(row=>[row.runId,row]))
   async function accept(item:Investigation,paths:string[]){
     try{
@@ -53,6 +60,7 @@ export function ErrorDesk({sample,personal}:{sample:boolean,personal:()=>void}){
       const all=rows
       if(all.some(row=>row.runId===item.id)) throw Error('Already recorded. Refresh this page.')
       await saveCases(false,[fromRun(item,true,paths),...all],all)
+      signalCompanion('resolved', 'Candidate fix confirmed', 3600)
       setError('')
       refresh(v=>v+1)
     }catch(e){setError(String(e))}
