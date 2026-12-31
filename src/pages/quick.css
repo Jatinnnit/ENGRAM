@@ -1,0 +1,11 @@
+.quick-desk{height:100vh;display:flex;flex-direction:column;border:1px solid #684535;background:radial-gradient(ellipse at top right,#37261f,transparent 65%),#191919}
+.quick-bar,.quick-actions,.quick-review{display:flex;align-items:center;gap:12px}
+.quick-bar{padding:12px 20px;letter-spacing:2px;font-weight:700;-webkit-app-region:drag}
+.quick-bar img{width:28px}.quick-bar span{font-weight:400;letter-spacing:0;color:var(--muted)}
+.quick-bar button{-webkit-app-region:no-drag}
+.quick-content{flex:1;overflow:auto;padding:12px 24px;overflow-wrap:anywhere}
+.quick-content textarea{width:100%;margin:14px 0;font:14px/1.5 Consolas,monospace;min-height:100px;background:#111}
+.quick-content h2 svg{color:var(--light)}.quick-fix{color:var(--green);margin-top:8px}
+.quick-actions{justify-content:space-between;padding:14px 24px;border-top:1px solid var(--border)}
+.quick-review{margin-top:12px}.quick-review img{width:100px;max-height:74px;object-fit:contain}
+.quick-review input{background:var(--bg);padding:10px;flex:1;min-width:0}

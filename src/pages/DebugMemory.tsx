@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, CircleHelp, CircleX, Download, Fingerprint, Network, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
 import { demo } from '../services/focus'
-import { loadIncidents, saveIncidents, matchIncidents, demoIncidents, type Incident } from '../services/incidents'
+import { casesShared, saveCases, useCases } from '../hooks/useCases'
+import { matchIncidents, demoIncidents, type Incident } from '../services/incidents'
 import type { FocusSession } from '../types'
 import { Capsule } from '../components/Capsule'
 import { MemoryGraph, TimeMachine } from '../components/InvestigationViews'
@@ -14,10 +15,11 @@ export function Recurrence({session,open}:{session:FocusSession,open:(id:string)
   const [dismissed,dismiss]=useState('')
   const frame=session.frames.at(-1)
   const digest=useDiagnostic(frame?.ocr??'')
+  const rows=useCases(false)
   const match=useMemo(()=>{
     if(!frame?.ocr) return
-    try {return matchIncidents(frame.ocr,loadIncidents(false),digest)[0]} catch {return}
-  },[frame,digest])
+    if(rows) return matchIncidents(frame.ocr,rows,digest)[0]
+  },[frame,digest,rows])
   if(!match || dismissed===match.incident.id) return null
   return <div className="debug-entry" role="status">
     <span><strong>{match.kind==='strong'?'Déjà Vu · Similar error':'Same status · Check the cause'} · {match.incident.title}</strong>
@@ -30,8 +32,11 @@ export function Recurrence({session,open}:{session:FocusSession,open:(id:string)
 type Mode='new'|'edit'|'add'|'export'|'import'
 export function DebugMemory({sample,sessions}:{sample:boolean,sessions:FocusSession[]}) {
   const [params,setParams]=useSearchParams()
-  const [rows,setRows]=useState(()=>{try{return loadIncidents(sample)} catch{return null}})
-  const [mode,setMode]=useState<Mode>()
+  const current=useCases(sample)
+  const [editor,setEditor]=useState<{mode:Mode,base:Incident[]}>()
+  const mode=editor?.mode
+  const rows=editor?.base??current
+  function setMode(mode?:Mode) {setEditor(mode && rows?{mode,base:rows}:undefined)}
   const [message,setMessage]=useState('')
   const [query,setQuery]=useState<string>()
   const [graph,setGraph]=useState(false)
@@ -39,7 +44,7 @@ export function DebugMemory({sample,sessions}:{sample:boolean,sessions:FocusSess
   const frame=source?.frames.find(f=>f.id===params.get('frame'))
   const text=query??frame?.ocr??''
   const digest=useDiagnostic(text)
-  if(!rows) return <p role="alert">Unable to read debug cases. Check browser storage before saving.</p>
+  if(!rows) return <p role="alert">Waiting for debug cases. Check local storage if this persists.</p>
   const matches=matchIncidents(text,rows,digest)
   const selected=rows.find(r=>r.id===params.get('id'))??matches[0]?.incident??rows[0]
   const linked=(sample?[demo]:sessions).find(s=>s.id===selected?.sessionId)
@@ -48,14 +53,12 @@ export function DebugMemory({sample,sessions}:{sample:boolean,sessions:FocusSess
     setGraph(false)
     setMessage('')
   }
-  function commit(next:Incident[]) {
-    if(JSON.stringify(loadIncidents(sample))!==JSON.stringify(rows)) throw Error('Cases changed in another tab. Reload before saving.')
-    saveIncidents(sample,next)
-    setRows(next)
+  async function commit(next:Incident[]) {
+    await saveCases(sample,next,rows!)
     setMode(undefined)
   }
-  function save(item:Incident) {
-    commit([item,...rows!.filter(r=>r.id!==item.id)])
+  async function save(item:Incident) {
+    await commit([item,...rows!.filter(r=>r.id!==item.id)])
     setParams({id:item.id},{replace:true})
     setGraph(false)
     setMessage('')
@@ -69,7 +72,7 @@ export function DebugMemory({sample,sessions}:{sample:boolean,sessions:FocusSess
   const newCase:Incident={id:'',title:source?.title??'',context:'',error:text.slice(0,2000),attempts:[],fix:'',verification:'',tags:[],time:0,sessionId:source?.id}
   return <div className="dm">
     <div className="dm-row dm-top">
-      <div><h1>Debug Memory</h1><p>{sample?'Demo cases · Changes stay separate from your personal library.':'Personal cases · Saved only in this browser.'}</p></div>
+      <div><h1>Debug Memory</h1><p>{sample?'Demo cases · Changes stay separate from your personal library.':casesShared()?'Personal cases · Shared with ENGRAM on this device.':'Personal cases · Saved in this browser.'}</p></div>
       <div className="dm-buttons">
         <button className="secondary" onClick={()=>setMode('import')}><Upload size={16}/>Import capsule</button>
         <button className="primary" onClick={()=>setMode('new')}><Plus size={16}/>New case</button>
@@ -109,8 +112,8 @@ export function DebugMemory({sample,sessions}:{sample:boolean,sessions:FocusSess
             <div className="dm-row"><h2>{selected.title}</h2>
               <div className="dm-buttons">
                 <button className="icon" aria-label="Edit case" onClick={()=>setMode('edit')}><Pencil size={16}/></button>
-                <button className="icon" aria-label="Delete case" onClick={()=>{
-                  if(confirm('Delete this case and its attempts?')) try{commit(rows.filter(r=>r.id!==selected.id));check('')}catch(err){setMessage(String(err))}
+                <button className="icon" aria-label="Delete case" onClick={async()=>{
+                  if(confirm('Delete this case and its attempts?')) try{await commit(rows.filter(r=>r.id!==selected.id));check('')}catch(err){setMessage(String(err))}
                 }}><Trash2 size={16}/></button>
               </div>
             </div>
@@ -133,11 +136,9 @@ export function DebugMemory({sample,sessions}:{sample:boolean,sessions:FocusSess
         </div>
       </div>}
     {(mode==='edit'||mode==='new'||mode==='add') && <CaseEditor row={mode==='new'?newCase:selected} sample={sample} add={mode==='add'} close={()=>setMode(undefined)} save={save}/>}
-    {(mode==='export'||mode==='import') && <Capsule incident={mode==='export'?selected:undefined} onClose={()=>setMode(undefined)} onImport={r=>{
-      try {save(r)} catch(err){setMode(undefined);setMessage(String(err))}
-    }}/>}
-    {sample && <button className="text-btn mt-5" onClick={()=>{
-      if(confirm('Replace demo cases with the original examples?')) try{commit(demoIncidents);check('')}catch(err){setMessage(String(err))}
+    {(mode==='export'||mode==='import') && <Capsule incident={mode==='export'?selected:undefined} onClose={()=>setMode(undefined)} onImport={save}/>}
+    {sample && <button className="text-btn mt-5" onClick={async()=>{
+      if(confirm('Replace demo cases with the original examples?')) try{await commit(demoIncidents);check('')}catch(err){setMessage(String(err))}
     }}>Reset demo cases</button>}
   </div>
 }

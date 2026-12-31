@@ -168,7 +168,7 @@ function storageKey(demo: boolean) {
   return 'engram.incidents.v1.' + (demo ? 'demo' : 'personal')
 }
 
-function localRows(rows: unknown): Incident[] {
+export function localRows(rows: unknown): Incident[] {
   validate(Array.isArray(rows) && rows.length <= 100,'Keep up to 100 incidents per library.')
   return rows.map((row: unknown) => {
     record(row)
@@ -182,6 +182,21 @@ function localRows(rows: unknown): Incident[] {
       ...(row.sessionId ? {sessionId:field(row.sessionId,true)} : {}),
       ...(row.imported === true ? {imported:true} : {})}
   })
+}
+
+// Preserve both versions of a case edited independently before the first sync.
+// Deterministic IDs also make a retry after a lost response idempotent.
+export function mergeCases(shared: Incident[], legacy: Incident[]) {
+  const merged = new Map(shared.map(row => [row.id,row]))
+  for (const row of legacy) {
+    let id=row.id
+    for(let n=1;merged.has(id);n++) {
+      if(JSON.stringify(merged.get(id))===JSON.stringify({...row,id})) break
+      id=row.id.slice(0,1980)+'-local-'+n
+    }
+    if(!merged.has(id)) merged.set(id,{...row,id})
+  }
+  return localRows([...merged.values()].sort((a,b)=>b.time-a.time))
 }
 
 export function loadIncidents(demo: boolean): Incident[] {

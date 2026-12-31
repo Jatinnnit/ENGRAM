@@ -4,6 +4,8 @@ The fastest way to understand ENGRAM is to break a test, repair it and bring the
 
 | Feature | Where to try it | What happens |
 | --- | --- | --- |
+| Desktop shortcuts | Desktop.bat or npm run desktop | Ctrl+Shift+E opens Quick Access. Ctrl+Shift+D looks up clipboard text on demand. Esc dismisses the popup. Quit from the tray. |
+| Shared cases | Desktop and local dashboard | Review the same personal cases and command history. Revision checks prevent an older editor from overwriting a newer save. |
 | Error lookup | Home | Paste an error. See the normalized fingerprint, previous failures, recorded fix and reason for the match. Ambiguous evidence gets a warning. |
 | Command recording | `engram run npm test` | Runs the command from your project, forwards terminal output and exit status, and records failures locally even with the app closed. |
 | Candidate review | Home → Personal | A later pass of the same command shows changed paths. Choose only the relevant files and confirm, or reject without creating a fix. Reconsider restores the choice in this browser. |

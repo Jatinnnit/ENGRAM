@@ -3,11 +3,14 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "bin": { "engram": "bin/engram.mjs" },
+  "bin": {
+    "engram": "bin/engram.mjs"
+  },
   "engines": {
     "node": "24.x"
   },
   "scripts": {
+    "desktop": "node desktop/start.cjs",
     "dev": "vite",
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
@@ -33,6 +36,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.2",
+    "electron": "^45.8.3",
     "tailwindcss": "^4.1.18",
     "typescript": "~5.9.3",
     "vite": "^7.3.1"

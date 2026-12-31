@@ -1,6 +1,50 @@
 # ENGRAM
 
-### Reproduce a problem without creating a workspace
+**Remember which fixes worked and which ones you already tried.**
+
+[Try the live demo](https://engram-hackmas.belovedbough1024.chatgpt.site/) · [Download source ZIP](https://github.com/Jatinnnit/ENGRAM/archive/refs/heads/main.zip) · [Download the 40-second video](https://raw.githubusercontent.com/Jatinnnit/ENGRAM/main/docs/demo/ENGRAM-Hackmas.mp4) · [Feature guide](docs/FEATURES.md)
+
+**Try it in a minute.** Open the demo and choose **Missing cookie** on Home. Compare the failed attempts with the recorded fix. Select **Expired token** to see a different cause for the same HTTP 401 status. Choose **Ambiguous** to see when ENGRAM withholds a recommendation. No login or API key is required.
+
+![A missing cookie error matched to two failed attempts and a recorded fix](docs/demo/02-match.png)
+
+| Choose a version | What you can try |
+| --- | --- |
+| [Web demo](https://engram-hackmas.belovedbough1024.chatgpt.site/) | Search synthetic cases, explore the graph and replay a sample debugging session. Personal data stays in this browser profile. |
+| Desktop | Add global shortcuts, clipboard lookup, the system tray and access to local command history. |
+| Desktop with Python engine | Add private Focus Session recording, local OCR, semantic search and shared engine workspaces. |
+
+## Download and run ENGRAM Desktop
+
+### Windows
+
+1. Install [Node.js 24 with npm](https://nodejs.org/en/download). For the full local engine, also install [Python 3.12](https://www.python.org/downloads/).
+2. [Download ENGRAM](https://github.com/Jatinnnit/ENGRAM/archive/refs/heads/main.zip), select **Extract All**, and open the extracted folder containing `package.json`. This is a source distribution.
+3. **Optional engine setup** — run `Start.bat` first. Wait for the browser dashboard to show **OCR available** and **Semantic ready**. Press Enter in its terminal to stop the initial setup services.
+4. Double-click **Desktop.bat**. Keep its terminal open. First launch needs internet to download dependencies. Later launches reuse them and start the engine if its virtual environment exists.
+
+### Terminal setup
+
+With Git and Node.js 24 installed, run these commands instead of downloading the ZIP. See the [engine setup guide](docs/portable-start.md) for Python prerequisites and platform support.
+
+```sh
+git clone https://github.com/Jatinnnit/ENGRAM.git
+cd ENGRAM
+npm ci --include=dev
+npm run desktop
+```
+
+After a source update, quit ENGRAM from the tray and rerun `npm ci --include=dev`. If startup fails, check that ports 8765 and 8766 are available. Use `npm.cmd` in PowerShell if it blocks the npm script.
+
+### Your first desktop session
+
+- **Ctrl+Shift+E** opens Quick Access. Try a demo error or choose a screen or window to capture.
+- **Ctrl+Shift+D** looks up clipboard text on demand. **Esc** dismisses Quick Access.
+- Closing the dashboard keeps ENGRAM in the tray. Right-click the tray icon to see shortcut availability or quit.
+
+Desktop and [localhost](http://127.0.0.1:8765/) share personal debug cases and recorded command history. With the engine connected they also share engine workspaces, screenshots and Focus Sessions. Clearing shared records affects both clients. Preferences and candidate dismissals stay in each profile. The public site and extension have separate libraries.
+
+## Record a real debugging session
 
 Paste an error on Home. Try **Missing cookie**, **Expired token** and **Ambiguous** in demo mode. The browser normalizes noisy stack traces locally and shows the evidence for each match. See [all implemented features](docs/FEATURES.md), [measured results and limits](docs/fingerprint-benchmark.md) (47 curated queries), and [where to work next](docs/NEXT.md).
 
@@ -12,7 +56,7 @@ engram run npm test
 
 On Windows use `engram.cmd` if PowerShell blocks npm shims. The wrapper forwards output and exit status. It records a failure and links subsequent runs of the same command from the same working directory. Home → Personal lists local investigations. Expand a run to inspect the command, file names, Node version, commit and results. Only confirm changes after checking what caused the pass. No detected change means no proposed code fix. A saved case can warn about different commits or runtimes seen in later recorded investigations.
 
-The wrapper examines the last 32 KiB of command output, storing recognized diagnostic categories and a digest of a single specific normalized diagnostic when available. A generic error alone cannot identify a fix. It records pre-run Git state, including up to 100 eligible changed paths and file hashes within a 32 MiB budget. Git metadata, filenames and hashes can still be sensitive. Unencrypted command history stays in the local ENGRAM data directory under `runs`. The local Home feed shows the latest 50 investigations and up to 30 runs each. Remove individual histories from Home or clear them in Privacy. CLI history is separate from a confirmed browser case.
+The wrapper examines the last 32 KiB of command output, storing recognized diagnostic categories and a digest of a single specific normalized diagnostic when available. A generic error alone cannot identify a fix. It records pre-run Git state, including up to 100 eligible changed paths and file hashes within a 32 MiB budget. Git metadata, filenames and hashes can still be sensitive. Unencrypted command history stays in the local ENGRAM data directory under `runs`. The local Home feed shows the latest 50 investigations and up to 30 runs each. Remove individual histories from Home or clear them in Privacy. CLI history is separate from a confirmed case.
 
 Export a reviewed capsule from Debug Memory. Run `engram share reviewed.json` in your project to create a sanitized JSON copy in `.engram/capsules/`. Review before adding to Git. ENGRAM never commits or pushes it. Teammates can import the capsule from their checkout.
 
@@ -31,7 +75,7 @@ Open **Debug Memory** (`/#/debug`) and try **Missing cookie**, **Expired token**
 3. **View graph** connects attempts to their results. **Debugging Time Machine** highlights word differences between recorded messages or between two captures in Focus replay. Differences do not establish causation.
 4. **Export capsule** lets you edit a copy and exclude attempts. Inspect the JSON before sharing it. Screenshots, local IDs and timestamps are excluded. Secret checks are heuristic. **Import capsule** previews the text and saves a new case in the current library only after confirmation.
 
-Matching uses normalized error text, HTTP status, route and diagnostic words. It runs in the browser without an API key or model. A different message, noisy OCR or a common status can miss a case or return a misleading match. Cases live unencrypted in browser storage, separate from workspace JSON and Focus ZIP backups. Each library supports up to 100 cases with 30 attempts each, subject to browser quota. Capsules are limited to 64 KiB.
+Matching uses normalized error text, HTTP status, route and diagnostic words. It runs in the browser without an API key or model. A different message, noisy OCR or a common status can miss a case or return a misleading match. The local app stores personal cases unencrypted in `engram-cases.json` in the ENGRAM data directory. The web demo and extension use browser storage. Cases are separate from workspace JSON and Focus ZIP backups. Each library supports up to 100 cases with 30 attempts each, subject to browser quota. Capsules are limited to 64 KiB.
 
 Run `node --test tests/incidents.test.mjs` for matcher, persistence and capsule checks. With the local dev server running, use `$env:ENGRAM_DEBUG_TEST='1'; npm.cmd test` in a fresh PowerShell window for the isolated browser suite.
 
@@ -48,6 +92,10 @@ node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strict
 Open `http://127.0.0.1:4173/` and follow the compact **Try the ENGRAM demo** guide. Search for `HTTP 401`, `connection refused`, `No module named pandas`, `TypeError`, or `confusion matrix` to inspect the five synthetic screenshots. Open **Focus Sessions** to replay the authentication and cookie investigation, or try **What happened before the database error?** in **Ask ENGRAM**.
 
 The demo opens immediately with generated screenshots, precomputed OCR and keyword search. In the web app, choose **Enable on-device AI** to download MiniLM and add semantic retrieval. Choose **Try with your screenshot** to run English OCR in the browser, review the extracted text and save the workspace. Screenshots, notes and search queries stay in the browser. The hosted web app and extension work without the Python engine.
+
+![Replay of the synthetic HTTP 401 investigation](docs/demo/06-replay.png)
+
+![Connections between workspaces in Memory Graph](docs/demo/07-graph.png)
 
 ## Core features
 
@@ -67,7 +115,9 @@ flowchart LR
     Browser -->|"On demand"| Workers["MiniLM WASM and Tesseract workers"]
     Browser -->|"Lightweight extension"| Local["Browser storage"]
     Browser -->|"Standalone demo"| Fixtures["Synthetic screenshots + precomputed OCR"]
-    Browser -->|"Local development only"| Proxy["Vite loopback proxy"]
+    Desktop["Electron dashboard and Quick Access"] --> Browser
+    Browser -->|"Local app"| Proxy["Vite loopback proxy"]
+    Proxy --> Files["Shared debug cases and CLI history"]
     Proxy --> Engine["FastAPI + Uvicorn"]
     Engine --> DB["SQLite, screenshots and thumbnails"]
     Engine --> OCR["RapidOCR + ONNX Runtime"]
@@ -76,7 +126,7 @@ flowchart LR
 
 The frontend uses React, TypeScript, React Router, Vite and Tailwind CSS. The Manifest V3 extension reuses the browser UI. The optional Python engine runs RapidOCR and a CPU embedding model locally, and uses SQLite and local JPEG files for persistence.
 
-## Local installation on Windows
+## Windows browser and engine setup
 
 Install Python 3.12, Node.js 24 and npm 11. Double-click `Start.bat` or run:
 

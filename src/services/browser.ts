@@ -25,6 +25,10 @@ export async function capture(signal: AbortSignal) {
 }
 
 export async function resume(urls:string[]) {
+  if(window.engramDesktop){
+    const results=await Promise.all(urls.map(url=>window.engramDesktop!.openExternal(url)))
+    return results.every(Boolean)?'Selected links opened.':'Some links could not be opened.'
+  }
   if (extension) {
     await Promise.all(urls.map(url=>chrome.tabs.create({url,active:false})))
     return 'Selected tabs opened.'

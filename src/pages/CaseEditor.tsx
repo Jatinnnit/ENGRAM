@@ -1,18 +1,20 @@
 import { useState } from 'react'
+import { casesShared } from '../hooks/useCases'
 import { Plus, Trash2 } from 'lucide-react'
 import { Panel } from '../components/Workspace'
 import type { Incident, Attempt } from '../services/incidents'
 
 const blank = ():Attempt=>({change:'',result:'',outcome:'unverified'})
 
-export function CaseEditor({row,add,close,save,sample}:{row:Incident,add:boolean,close:()=>void,save:(item:Incident)=>void,sample:boolean}) {
+export function CaseEditor({row,add,close,save,sample}:{row:Incident,add:boolean,close:()=>void,save:(item:Incident)=>Promise<void>,sample:boolean}) {
+  const [saving,setSaving]=useState(false)
   const [steps,setSteps]=useState(add?[...row.attempts,blank()]:row.attempts)
   const [error,setError]=useState('')
   function update(index:number, value:Partial<Attempt>) {
     setSteps(steps.map((step,i)=>i===index?{...step,...value}:step))
   }
   return <Panel title={add?'Log an attempt':row.id?'Edit case':'New debugging case'} close={close}>
-    <form className="stack" onSubmit={e=>{
+    <form className="stack" onSubmit={async e=>{
       e.preventDefault()
       const fields=new FormData(e.currentTarget)
       const field=(name:string)=>String(fields.get(name)??'').trim()
@@ -25,12 +27,13 @@ export function CaseEditor({row,add,close,save,sample}:{row:Incident,add:boolean
         return
       }
       try {
-        save({...row,id:row.id||crypto.randomUUID(),title:field('title'),error:field('error'),context:field('context'),attempts,
+        setSaving(true)
+        await save({...row,id:row.id||crypto.randomUUID(),title:field('title'),error:field('error'),context:field('context'),attempts,
           diagnosticHash:field('error')===row.error?row.diagnosticHash:undefined,
           fix:sameFix?row.fix:resolved?.change??'',verification:sameFix?row.verification:resolved?.result??'',time:Date.now()})
-      } catch(err){setError(String(err))}
+      } catch(err){setError(String(err));setSaving(false)}
     }}>
-      <p>{sample?'Demo library · Changes stay in this browser.':'Personal library · Stored unencrypted in this browser.'} Remove passwords, tokens and sensitive details.</p>
+      <p>{sample?'Demo library · Changes stay in this browser.':casesShared()?'Personal library · Stored unencrypted on this device.':'Personal library · Stored unencrypted in this browser.'} Remove passwords, tokens and sensitive details.</p>
       <label>Case title<input name="title" required defaultValue={row.title} maxLength={160} placeholder="Sign-in fails after redirect"/></label>
       <label>Error message<textarea required name="error" maxLength={2000} defaultValue={row.error} placeholder="Paste the error and any identifying details"/></label>
       <label>Context (optional)<textarea name="context" maxLength={2000} defaultValue={row.context} placeholder="Where did this happen?"/></label>
@@ -45,7 +48,7 @@ export function CaseEditor({row,add,close,save,sample}:{row:Incident,add:boolean
       </fieldset>)}
       {steps.length<30 && <button type="button" className="secondary" onClick={()=>setSteps([...steps,blank()])}><Plus size={16}/>Add attempt</button>}
       {error && <p role="alert">{error}</p>}
-      <button className="primary">Save case</button>
+      <button className="primary" disabled={saving}>Save case</button>
     </form>
   </Panel>
 }

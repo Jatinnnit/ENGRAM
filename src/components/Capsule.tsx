@@ -6,7 +6,7 @@ import './Capsule.css'
 
 type Props = {
   incident?: Incident
-  onImport: (incident: Incident) => void
+  onImport: (incident: Incident) => Promise<void>
   onClose: () => void
 }
 
@@ -121,7 +121,11 @@ export function Capsule({incident,onImport,onClose}:Props) {
         {incident
           ? <button className="primary" disabled={!json} onClick={()=>{download(json); onClose()}}>
               <Download size={16}/> Download JSON</button>
-          : <button className="primary" disabled={!draft || reading} onClick={()=>draft && onImport(draft)}>
+          : <button className="primary" disabled={!draft || reading} onClick={async()=>{
+              if(!draft) return
+              setReading(true)
+              try {await onImport(draft)} catch(e){setError(String(e));setReading(false)}
+            }}>
               <Upload size={16}/> Import capsule</button>}
       </div>
     </div>

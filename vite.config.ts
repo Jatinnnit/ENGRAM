@@ -4,6 +4,7 @@ import tailwind from '@tailwindcss/vite'
 import { copyFileSync, createReadStream, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
+import { caseFeed } from './bin/case-feed.mjs'
 import { runFeed } from './bin/run-feed.mjs'
 import { request } from 'node:http'
 import type { Plugin } from 'vite'
@@ -49,6 +50,7 @@ function engine(): Plugin {
     name: 'local-engine',
     configureServer(server) {
       server.middlewares.use('/command-runs',runFeed)
+      server.middlewares.use('/debug-cases',caseFeed)
       server.middlewares.use('/engine', (req, res) => {
         const origin = 'http://127.0.0.1:8765'
         if (req.headers.host !== '127.0.0.1:8765' || req.headers['sec-fetch-site'] !== 'same-origin' ||
@@ -85,7 +87,7 @@ export default defineConfig(({mode}) => ({
   base: './',
   server: { host: '127.0.0.1', port: 8765, strictPort: true, cors: false,
     watch:{ignored:['**/dist*/**','**/backend/.venv/**','**/test-results/**','**/backend/__pycache__/**']}, fs:{
-    deny:['.env','.env.*','*.{crt,pem,token,db,sqlite,sqlite3,sqlite3-journal}','engram-focus-*.zip','engram-sessions*.json','**/.git/**','**/screenshots/**','**/.venv/**','**/focus/**','**/test-results/**']
+    deny:['engram-cases*.json*','.env','.env.*','*.{crt,pem,token,db,sqlite,sqlite3,sqlite3-journal}','engram-focus-*.zip','engram-sessions*.json','**/.git/**','**/screenshots/**','**/.venv/**','**/focus/**','**/test-results/**']
   } },
   build: { outDir: mode === 'extension' ? 'dist-extension' : 'dist' },
   optimizeDeps:{entries:['index.html']},

@@ -84,6 +84,17 @@ async function main() {
   await send('Page.addScriptToEvaluateOnNewDocument', { source:
     'window.testAlerts=[];window.alert=m=>testAlerts.push(m);window.confirm=()=>true;' +
     "const actualFetch=window.fetch;window.fetch=(url,...args)=>String(url).startsWith('/command-runs/')?Promise.resolve(Response.json({items:window.runFixtures||[],total:window.runFixtures?.length||0,skipped:0})):actualFetch(url,...args);" +
+    `const caseFetch=window.fetch;window.fetch=async(url,options={})=>{
+      if(!String(url).startsWith('/debug-cases')) return caseFetch(url,options);
+      let data=JSON.parse(sessionStorage.getItem('test-cases'))||{revision:'0',rows:[]};
+      if(options.method==='PUT'){
+        const next=JSON.parse(options.body);
+        if(next.revision!==data.revision) return new Response(null,{status:409});
+        data={revision:crypto.randomUUID(),rows:next.rows};
+        sessionStorage.setItem('test-cases',JSON.stringify(data));
+      }
+      return Response.json(data);
+    };` +
     (connected||staticBuild||liveDisconnect?'':"const originalFetch=window.fetch;window.fetch=(url,...args)=>String(url).startsWith('/engine/')?Promise.reject(Error('Offline')):originalFetch(url,...args);") });
   const action = async code => {
     await evaluate(code);
@@ -198,6 +209,27 @@ async function main() {
     await check('preview imported capsule', "document.querySelector('dialog').innerText.includes('Shared test')");
     await click('dialog .primary');
     await check('confirmed import saved', "document.querySelector('.dm-details h2')?.textContent==='Shared test'");
+    if(await evaluate("!!sessionStorage.getItem('test-cases')")) {
+      await click('[aria-label="Edit case"]');
+      await field('dialog [name=title]','Stale edit');
+      await action(`{
+        const state=JSON.parse(sessionStorage.getItem('test-cases'));
+        state.rows[0].title='Saved by desktop';
+        state.revision=crypto.randomUUID();
+        sessionStorage.setItem('test-cases',JSON.stringify(state));
+        window.dispatchEvent(new Event('focus'));
+      }`);
+      await button('Save case');
+      await check('stale edit blocked', "document.querySelector('dialog [role=alert]')?.textContent.includes('changed elsewhere')");
+      await click(close);
+      await check('desktop edit visible', "document.querySelector('.dm-details h2')?.textContent==='Saved by desktop'");
+      await action(`{
+        const row=JSON.parse(sessionStorage.getItem('test-cases')).rows[0];
+        localStorage.setItem('engram.incidents.v1.personal',JSON.stringify([{...row,id:'legacy',title:'Legacy case'}]));
+        window.dispatchEvent(new Event('focus'));
+      }`);
+      await check('verified migration', "document.querySelector('.dm-list').textContent.includes('Legacy case') && !localStorage.getItem('engram.incidents.v1.personal')");
+    }
     await click('header .mode');
     for (const width of [375,768,1440]) {
       await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:false});

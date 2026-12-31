@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Check, Fingerprint, Terminal, Trash2 } from 'lucide-react'
-import { fingerprint, loadIncidents, matchIncidents, saveIncidents, type Incident } from '../services/incidents'
+import { useCases, saveCases } from '../hooks/useCases'
+import { fingerprint, matchIncidents, type Incident } from '../services/incidents'
 import { localDev } from '../services/engine'
 import { commandFeed, emptyFeed, fromRun, changes, priorFix, removeRuns, staleReason, type Investigation } from '../services/commandRuns'
 import './errorDesk.css'
@@ -21,7 +22,7 @@ export function ErrorDesk({sample,personal}:{sample:boolean,personal:()=>void}){
   const [offline,setOffline]=useState(false)
   const [version,refresh]=useState(0)
   const [expanded,setExpanded]=useState(false)
-  const rows=useMemo(()=>{try{return loadIncidents(sample)}catch{return null}},[sample,version])
+  const rows=useCases(sample)
   useEffect(()=>{
     const changed=()=>refresh(v=>v+1)
     window.addEventListener('storage',changed)
@@ -46,11 +47,12 @@ export function ErrorDesk({sample,personal}:{sample:boolean,personal:()=>void}){
   const best=matches.find(m=>m.kind==='strong')?.incident
   const current=best && staleReason(best,items)
   const saved=new Map(rows?.filter(row=>row.runId).map(row=>[row.runId,row]))
-  function accept(item:Investigation,paths:string[]){
+  async function accept(item:Investigation,paths:string[]){
     try{
-      const all=loadIncidents(false)
+      if(!rows || sample) throw Error("Personal cases unavailable.")
+      const all=rows
       if(all.some(row=>row.runId===item.id)) throw Error('Already recorded. Refresh this page.')
-      saveIncidents(false,[fromRun(item,true,paths),...all])
+      await saveCases(false,[fromRun(item,true,paths),...all],all)
       setError('')
       refresh(v=>v+1)
     }catch(e){setError(String(e))}
@@ -68,7 +70,7 @@ export function ErrorDesk({sample,personal}:{sample:boolean,personal:()=>void}){
       {text && <button className="desk-chip" onClick={()=>setText('')}>Clear</button>}
       <span className="desk-local">Compared locally · {sample?'Demo':'Personal'}</span>
     </div>
-    {!rows && <p role="alert">Could not read cases in this browser.</p>}
+    {!rows && <p role="alert">Waiting for debug cases.</p>}
     {rows && text.trim() && <div aria-live="polite" className="desk-answer">
       <small>Fingerprint</small><code>{fingerprint(text).slice(0,240)||'No diagnostic text'}</code>
       {best?<><div className="desk-bar"><strong>{best.title}</strong><Link to={'/debug?id='+encodeURIComponent(best.id)}>Review case <ArrowUpRight size={15}/></Link></div>

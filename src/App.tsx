@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Fingerprint } from 'lucide-react'
 import { DebugMemory, Recurrence } from './pages/DebugMemory'
-import { clearIncidents, loadIncidents } from './services/incidents'
+import { useCases, clearCases } from './hooks/useCases'
+import { loadIncidents } from './services/incidents'
 import { removeRuns } from './services/commandRuns'
 import { localDev } from './services/engine'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
@@ -36,6 +37,7 @@ const pages = [
 type Dialog = {kind:'edit'|'review',row?:Session}
 
 export function App() {
+  const personalCases=useCases(false)
   const [store,setStore] = useState(storage.read)
   const [browserAI] = useState(()=>new BrowserIntelligence())
   const aiStatus=useSyncExternalStore(browserAI.subscribe,browserAI.snapshot)
@@ -58,8 +60,8 @@ export function App() {
     try { return !store.rows.length && !loadIncidents(false).length } catch { return false }
   })
   useEffect(()=>{
-    if (browser.rows.length || (local && remote.rows.length)) setSample(false)
-  },[local,browser.rows.length])
+    if (personalCases?.length || browser.rows.length || (local && remote.rows.length)) setSample(false)
+  },[local,browser.rows.length,personalCases?.length,remote?.rows.length])
   useEffect(()=>{
     browserAI.setRecords(browser.records)
     if (aiStatus.state!=='ready') return
@@ -193,7 +195,7 @@ export function App() {
   async function clear() {
     if (recorder.active || recorder.starting) return alert('Stop screen sharing before clearing your library.')
     const data = local ? 'workspaces, focus sessions, screenshots and preferences' : 'workspaces, screenshots and preferences'
-    if (!confirm('Permanently clear personal '+data+' in the active library, all personal debug cases in this browser'+(localDev?' and local ENGRAM command histories across projects':'')+'?')) return
+    if (!confirm('Permanently clear personal '+data+' in the active library, personal debug cases in the active store'+(localDev?' and local ENGRAM command histories across projects':'')+'?')) return
     if (local && !await send(()=>engine.clear())) return
     recorder.setSessions([])
     try {
@@ -201,7 +203,7 @@ export function App() {
         await browserMemory.clear()
         await browser.refresh(true)
       }
-      clearIncidents(false)
+      await clearCases()
       if(localDev) await removeRuns('all')
       storage.clear()
       setStore(storage.read())

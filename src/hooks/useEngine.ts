@@ -35,8 +35,10 @@ export function useEngine() {
         }
       }
     }
+    const refresh=()=>{void engine.list().then(books=>{if(!stopped)setRemote(books)}).catch(()=>{})}
+    window.addEventListener('focus',refresh)
     poll()
-    return ()=>{stopped=true;clearTimeout(timer)}
+    return ()=>{stopped=true;clearTimeout(timer);window.removeEventListener('focus',refresh)}
   },[])
   function update(rows:Session[]) {
     setRemote(current=>current && {...current,rows})
