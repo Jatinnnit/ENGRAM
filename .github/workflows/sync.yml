@@ -1,0 +1,42 @@
+name: Sync ENGRAM
+on:
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: engram-sync
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - name: Publish source snapshots without running upstream code
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch --no-tags https://github.com/Jatinnnit/ENGRAM.git '+refs/heads/*:refs/remotes/team/*'
+          workflow=.github/workflows/sync.yml
+          blob=$(git rev-parse "HEAD:$workflow")
+          while read -r branch sha; do
+            ref="refs/remotes/origin/$branch"
+            old=$(git rev-parse --verify --quiet "$ref" || true)
+            if [[ -n "$old" && "$(git log -1 --format=%s "$old")" == "Sync ENGRAM $sha" ]]; then continue; fi
+            git read-tree "$sha"
+            git ls-files -z -- .github/workflows | git update-index --force-remove -z --stdin
+            if [[ "$branch" == main ]]; then
+              git update-index --add --cacheinfo "100644,$blob,$workflow"
+            fi
+            tree=$(git write-tree)
+            parents=(-p "$sha")
+            if [[ -n "$old" && "$old" != "$sha" ]]; then parents=(-p "$old" -p "$sha"); fi
+            commit=$(git commit-tree "$tree" "${parents[@]}" -m "Sync ENGRAM $sha")
+            git push origin "$commit:refs/heads/$branch"
+            echo "$branch $sha" >> "$GITHUB_STEP_SUMMARY"
+          done < <(git for-each-ref --format='%(refname:strip=3) %(objectname)' refs/remotes/team/)
