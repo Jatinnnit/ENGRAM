@@ -11,6 +11,7 @@
 .desk-chip:hover {background:#343434;color:var(--ink)}
 .desk-chip[aria-pressed=true] {background:#33231d;border-color:#7c4c39;color:var(--light)}
 .desk-answer,.desk-runs,.run-card {margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
+.desk-answer,.run-card details[open] .run-line {animation:engram-fade .18s var(--ease)}
 .desk-answer small {color:var(--muted);display:block;margin-bottom:4px;font-weight:500}
 .desk-answer code,.desk-alt {display:block;margin:6px 0 12px}
 .desk-answer code {font-family:Consolas,ui-monospace,monospace;font-size:13px;color:var(--ink)}

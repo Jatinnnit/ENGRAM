@@ -248,6 +248,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  animation: engram-fade 0.18s var(--ease);
 }
 
 .recovery-ocr-body pre {

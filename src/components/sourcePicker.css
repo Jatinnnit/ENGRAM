@@ -6,6 +6,8 @@
   place-items: center;
   padding: 24px;
   background: rgba(8, 8, 10, 0.78);
+  backdrop-filter: blur(2px);
+  animation: engram-fade 0.18s var(--ease);
 }
 
 .picker-modal {
@@ -19,6 +21,7 @@
   color: var(--ink);
   overflow: hidden;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.52);
+  animation: engram-rise 0.22s var(--ease);
 }
 
 .picker-head {

@@ -297,7 +297,7 @@ export function App() {
         {remote && browserRows.length>0 && <p className="warning">Browser library active. <NavLink to="/privacy">Move sessions to the local engine</NavLink></p>}
         {browser.state==='failed' && <p role="alert">Browser storage is unavailable. Check your browser settings before saving.</p>}
         {pending && <p role="status">{local?'Saving to the local engine…':'Updating browser storage…'}</p>}
-        <motion.div key={page+sample} initial={reduced?false:{opacity:0,y:4}} animate={{opacity:1,y:0}} transition={{duration:reduced?0:.16}}>
+        <motion.div key={page+sample} initial={reduced?false:{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:reduced?0:.22,ease:[0.22,1,0.36,1]}}>
           {page==='/' && <Home name={prefs.name} library={library} search={search} intelligenceSetup={intelligenceSetup} personal={()=>setSample(false)}/>}
           {page==='/debug' && <DebugMemory sample={sample} sessions={recorder.sessions}/>}
           {(page==='/search'||page==='/workspaces') && <Browse library={library} query={query} search={search} view={prefs.view} workspace={page==='/workspaces'}/>}
