@@ -107,6 +107,7 @@ async function main() {
     Object.getOwnPropertyDescriptor(proto,'value').set.call(el,${JSON.stringify(value)});
     el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));
   }`);
+  const pick = (selector,label) => click(selector).then(()=>action(`[...document.querySelectorAll('.ui-select-menu [role=option]')].find(o=>o.textContent.trim()===${JSON.stringify(label)}).click()`));
   const route = async path => {
     await action(`location.hash = '${path}'`);
     await delay(150);
@@ -187,7 +188,7 @@ async function main() {
     await field('[name=error]','ExampleError: test fixture');
     await button('Add attempt');
     await field('.dm-step input','Rebuilt project');
-    await field('.dm-step select','resolved');
+    await pick('.dm-step [aria-label="Outcome"]','Resolved');
     await field('.dm-step textarea','Passed 5 tests');
     await button('Save case');
     await check('record confirmed attempt', "document.querySelector('.dm-fix')?.innerText.includes('Passed 5 tests')");
@@ -374,12 +375,12 @@ async function main() {
   await check('search empty state',"document.querySelector('.empty').textContent.includes('No matching sessions')");
   await click('.filters .text-btn');
   for(let i=0;i<50 && !await evaluate("!!document.querySelector('article h2')");i++) await delay(60);
-  await field('select[aria-label="Sort"]','old');
+  await pick('[aria-label="Sort"]','Oldest first');
   await check('oldest-first ordering',"document.querySelector('article h2').textContent==='Design the project gallery'");
   await click(review);
   await check('review opens dialog with source links',"document.querySelector('dialog').open && document.querySelectorAll('dialog a').length===1");
   await click(close);
-  await field('select[aria-label="Domain"]','react.dev');
+  await pick('[aria-label="Domain"]','react.dev');
   await click('[aria-label="List view"]');
   await check('domain filter and list view',"document.querySelectorAll('.list article').length===3");
   await route('/timeline');

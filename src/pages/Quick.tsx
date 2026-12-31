@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Bookmark, Camera, Check, ChevronDown, Fingerprint, FolderOpen, Plus, X } from 'lucide-react'
+import { ArrowUpRight, Bookmark, Camera, Fingerprint, FolderOpen, Plus, X } from 'lucide-react'
 import { useCases } from '../hooks/useCases'
 import { useDiagnostic } from '../hooks/useDiagnostic'
 import { matchIncidents } from '../services/incidents'
@@ -8,96 +8,11 @@ import { engine } from '../services/engine'
 import { browserMemory } from '../services/browserMemory'
 import { storage } from '../services/storage'
 import { SourcePicker } from '../components/SourcePicker'
+import { Select } from '../components/Select'
 import type { Session } from '../types'
 import './quick.css'
 
 const NEW_WORKSPACE = '__new__'
-
-function WorkspaceSelect({
-  value,
-  workspaces,
-  onChange,
-}: {
-  value: string
-  workspaces: Session[]
-  onChange: (id: string) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const selected = value === NEW_WORKSPACE
-    ? undefined
-    : workspaces.find((w, i) => (w.id ?? 'legacy:' + i) === value)
-
-  useEffect(() => {
-    if (!open) return
-    function onPointerDown(e: MouseEvent) {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
-    }
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        setOpen(false)
-      }
-    }
-    window.addEventListener('mousedown', onPointerDown)
-    window.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      window.removeEventListener('mousedown', onPointerDown)
-      window.removeEventListener('keydown', onKeyDown, true)
-    }
-  }, [open])
-
-  return <div className="quick-select" ref={rootRef}>
-    <button
-      type="button"
-      className="quick-select-trigger"
-      aria-haspopup="listbox"
-      aria-expanded={open}
-      aria-label="Target workspace"
-      onClick={() => setOpen(v => !v)}
-    >
-      <span className="quick-select-label">
-        {selected ? <FolderOpen size={14} /> : <Plus size={14} />}
-        <span>{selected ? selected.title : 'Create new workspace'}</span>
-      </span>
-      <ChevronDown size={15} className={open ? 'quick-chevron open' : 'quick-chevron'} />
-    </button>
-
-    {open && <div className="quick-select-menu" role="listbox" aria-label="Choose workspace">
-      <button
-        type="button"
-        role="option"
-        aria-selected={value === NEW_WORKSPACE}
-        className="quick-select-option"
-        onClick={() => { onChange(NEW_WORKSPACE); setOpen(false) }}
-      >
-        <Plus size={14} />
-        <span className="quick-select-option-text">Create new workspace</span>
-        {value === NEW_WORKSPACE && <Check size={14} className="quick-select-check" />}
-      </button>
-
-      <div className="quick-select-divider" />
-
-      {workspaces.length ? workspaces.map((w, i) => {
-        const id = w.id ?? 'legacy:' + i
-        const active = value === id
-        return <button
-          key={id}
-          type="button"
-          role="option"
-          aria-selected={active}
-          className="quick-select-option"
-          onClick={() => { onChange(id); setOpen(false) }}
-        >
-          <FolderOpen size={14} />
-          <span className="quick-select-option-text">{w.title}</span>
-          {active && <Check size={14} className="quick-select-check" />}
-        </button>
-      }) : <p className="quick-select-empty">No personal workspaces saved yet</p>}
-    </div>}
-  </div>
-}
 
 export function Quick(){
   const api=window.engramDesktop!
@@ -249,7 +164,21 @@ export function Quick(){
           <div className="quick-save-fields">
             <div className="quick-field">
               <span className="quick-field-label">Save to</span>
-              <WorkspaceSelect value={targetId} workspaces={workspaces} onChange={setTargetId}/>
+              <Select
+                fullWidth
+                ariaLabel="Target workspace"
+                value={targetId}
+                onChange={setTargetId}
+                emptyLabel={!workspaces.length ? 'No personal workspaces saved yet' : undefined}
+                options={[
+                  { value: NEW_WORKSPACE, label: 'Create new workspace', icon: <Plus size={14} />, dividerAfter: true },
+                  ...workspaces.map((w, i) => ({
+                    value: w.id ?? 'legacy:' + i,
+                    label: w.title,
+                    icon: <FolderOpen size={14} />,
+                  })),
+                ]}
+              />
             </div>
             {targetId===NEW_WORKSPACE && <input aria-label="New workspace title" placeholder="Workspace title (optional)" maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/>}
             <input aria-label="Where did you stop?" placeholder={targetId===NEW_WORKSPACE?'Where did you stop?':'Add a note to this workspace (optional)'} maxLength={500} value={note} onChange={e=>write(e.target.value)}/>

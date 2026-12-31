@@ -3,6 +3,7 @@ import { Download, ShieldCheck, Upload } from 'lucide-react'
 import { parse, storage } from '../services/storage'
 import { focusApi } from '../services/focus'
 import { stamp } from '../utils/memory'
+import { Select } from '../components/Select'
 import type { FocusSession, Library, Preferences, Session } from '../types'
 
 export function Privacy({library,personal,importRows,clear,blocked,migrate,focusSessions,focusRestored,
@@ -128,7 +129,7 @@ export function Settings({prefs,save}:{prefs:Preferences,save:(p:Preferences)=>b
       setSaved(save({name:String(data.get('name')).trim(),view:data.get('view')==='list'?'list':'grid',reduced:data.has('reduced')}))
     }}>
       <label>Display name<input name="name" maxLength={60} defaultValue={prefs.name} placeholder="Optional"/></label>
-      <label>Default library view<select name="view" defaultValue={prefs.view}><option value="grid">Grid</option><option value="list">List</option></select></label>
+      <label>Default library view<Select fullWidth ariaLabel="Default library view" name="view" defaultValue={prefs.view} options={[{value:'grid',label:'Grid'},{value:'list',label:'List'}]}/></label>
       <label className="flex gap-3 items-center"><input type="checkbox" name="reduced" defaultChecked={prefs.reduced}/>Reduce motion</label>
       <button className="primary">Save preferences</button>
       {saved && <p role="status">Preferences saved locally.</p>}

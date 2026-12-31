@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { CircleCheck, CircleHelp, CircleX, History, Network, TriangleAlert, Wrench } from 'lucide-react'
 import type { Incident } from '../services/incidents'
+import { Select } from './Select'
 import './investigation.css'
 
 const outcomes = {
@@ -71,9 +72,13 @@ export function Comparison({moments}:{moments:Moment[]}) {
     const shared = new Set(other.message.split(/\s+/))
     return <div className="iv-moment">
       <label>{before ? 'From' : 'To'}
-        <select value={index} onChange={e=>(before ? setStart : setEnd)(Number(e.target.value))}>
-          {moments.map(({label},i)=><option key={i} value={i} disabled={before ? i>=right : i<=left}>{label}</option>)}
-        </select>
+        <Select
+          ariaLabel={before ? 'From moment' : 'To moment'}
+          align={before ? 'start' : 'end'}
+          value={String(index)}
+          onChange={v=>(before ? setStart : setEnd)(Number(v))}
+          options={moments.map(({label},i)=>({value:String(i),label,disabled:before ? i>=right : i<=left}))}
+        />
       </label>
       {current.change && <p>{current.change}</p>}
       <pre>{current.message ? current.message.split(/(\s+)/).map((word,i)=>

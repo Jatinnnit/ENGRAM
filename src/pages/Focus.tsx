@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Circle, Pause, Play, Square, Trash2 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Panel } from '../components/Workspace'
+import { Select } from '../components/Select'
 import { Comparison } from '../components/InvestigationViews'
 import { focusApi, elapsed, demo } from '../services/focus'
 import { valid } from '../services/storage'
@@ -37,8 +38,8 @@ function Setup({recorder:r,close}:{recorder:Recorder,close:()=>void}) {
     }}>
       <label>Session title<input name="title" autoFocus required maxLength={200} pattern=".*\S.*"/></label>
       <label>Task description · optional<textarea name="note" maxLength={4000}/></label>
-      <label>Duration<select name="duration">{[5,15,30,60].map(m=><option key={m} value={m}>{m} minutes</option>)}</select></label>
-      <label>Capture interval<select name="interval" defaultValue="15">{[10,15,30].map(s=><option key={s} value={s}>{s} seconds</option>)}</select></label>
+      <label>Duration<Select fullWidth ariaLabel="Duration" name="duration" defaultValue="5" options={[5,15,30,60].map(m=>({value:String(m),label:`${m} minutes`}))}/></label>
+      <label>Capture interval<Select fullWidth ariaLabel="Capture interval" name="interval" defaultValue="15" options={[10,15,30].map(s=>({value:String(s),label:`${s} seconds`}))}/></label>
       <p>Choose one tab or window in the browser prompt. ENGRAM checks for changes and processes screenshots locally. Sensitive content visible in that source may be saved. Audio is off.</p>
       <p>Pause stops new screenshots while sharing stays open. Stop ends sharing and lets you review captures before retaining them.</p>
       <div className="flex gap-3"><button className="primary">Start</button><button type="button" className="secondary" onClick={close}>Cancel</button></div>

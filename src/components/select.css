@@ -1,0 +1,186 @@
+.ui-select {
+  position: relative;
+  display: inline-block;
+  min-width: 140px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.ui-select.full,
+.stack label > .ui-select {
+  display: block;
+  width: 100%;
+}
+
+.stack label > .ui-select {
+  margin-top: 7px;
+}
+
+.ui-select-trigger {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--sidebar);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+
+.ui-select-trigger:hover {
+  background: #1e1e1e;
+  border-color: #464646;
+}
+
+.ui-select-trigger[aria-expanded=true] {
+  border-color: var(--light);
+}
+
+.ui-select-trigger:focus-visible {
+  outline: 2px solid #FF996F;
+  outline-offset: 2px;
+}
+
+.ui-select-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ui-select-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-select-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  flex: none;
+}
+
+.ui-select-chevron {
+  color: var(--muted);
+  flex: none;
+  transition: transform 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.ui-select-chevron.open {
+  transform: rotate(180deg);
+  color: var(--light);
+}
+
+.ui-select-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(320px, 85vw);
+  z-index: 40;
+  padding: 6px;
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.52);
+  max-height: 240px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #4a4a4a transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ui-select-menu.align-end {
+  left: auto;
+  right: 0;
+}
+
+.ui-select-option {
+  width: 100%;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink);
+  text-align: left;
+  transition: background-color 0.12s var(--ease), color 0.12s var(--ease);
+}
+
+.ui-select-option:hover:not(:disabled),
+.ui-select-option:focus-visible {
+  background: #363636;
+  outline: none;
+}
+
+.ui-select-option[aria-selected=true] {
+  background: #33231d;
+  color: var(--light);
+}
+
+.ui-select-option[aria-selected=true] .ui-select-icon {
+  color: var(--light);
+}
+
+.ui-select-option:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ui-select-option-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-select-check {
+  color: var(--light);
+  flex: none;
+}
+
+.ui-select-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 2px;
+}
+
+.ui-select-empty {
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0;
+}
+
+/* Keep Time Machine selects compact beside their From / To labels */
+.iv-moment label > .ui-select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Keep filter bar selects crisp beside date input */
+.filters > .ui-select {
+  min-width: 152px;
+}
+
+@media (max-width: 620px) {
+  .filters > .ui-select {
+    max-width: 100%;
+  }
+}
