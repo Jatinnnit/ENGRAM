@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { engine, type Match } from '../services/engine'
+import type { Match } from '../services/engine'
 import { ChevronLeft, ChevronRight, Grid2X2, List, Search } from 'lucide-react'
 import { Card, Empty } from '../components/Memory'
 import { clock, day, domains, matches } from '../utils/memory'
@@ -18,24 +18,27 @@ export function Browse({library,query,search,view,workspace}:{library:Library,qu
   const [host,setHost] = useState('')
   const [results,setResults] = useState<{query:string,hits?:Match[]}>()
   const [sort,setSort] = useState('relevance')
-  const active = library.connected && !!query.trim()
+  const active = library.intelligence.mode!=='keyword' && !!query.trim()
   useEffect(()=>{
     setResults(undefined)
     if (!active) return
     const controller = new AbortController()
     const timer = setTimeout(()=>{
-      engine.search(query,library.sample,controller.signal).then(hits=>setResults({query,hits})).catch(()=>{
+      library.intelligence.search(query,library.rows,library.sample,controller.signal).then(hits=>{
+        if (!controller.signal.aborted) setResults({query,hits})
+      }).catch(()=>{
         if (!controller.signal.aborted) setResults({query})
       })
     },250)
     return ()=>{clearTimeout(timer);controller.abort()}
-  },[query,active,library.sample,library.semantic,library.rows.length])
+  },[query,active,library.sample,library.semantic,library.intelligence,library.rows])
   const response = active && results?.query===query ? results : undefined
   const loading = active && !response
   const hits = response?.hits
-  const byId = new Map(library.rows.map(r=>[r.id,r]))
+  const byId = new Map(library.rows.map((r,i)=>[r.id??'browser:'+i,r]))
   const indexed = new Set(hits?.map(hit=>hit.id))
-  const filtered = hits ? [...hits.flatMap(h=>byId.get(h.id)??[]),...library.rows.filter(r=>(!r.id || r.precomputed && !indexed.has(r.id)) && matches(r,query))] : library.rows.filter(r=>matches(r,query))
+  const filtered = hits ? [...hits.flatMap(h=>byId.get(h.id)??[]),...library.rows.filter((r,i)=>
+    (!r.id || r.precomputed) && !indexed.has(r.id??'browser:'+i) && matches(r,query))] : library.rows.filter(r=>matches(r,query))
   const rows = filtered.filter(r=>(!date || day(r.time)===date) && (!host || domains([r]).includes(host)))
   if (active && sort!=='relevance') rows.sort((a,b)=>sort==='old'?a.time-b.time:b.time-a.time)
   else if (oldest && !active) rows.reverse()
@@ -62,7 +65,7 @@ export function Browse({library,query,search,view,workspace}:{library:Library,qu
       </div>
     </div>
     <p className="muted mb-4" role="status">{loading?'Searching local index…':`${rows.length} ${rows.length===1?'workspace':'workspaces'} · ${hits && library.semantic?'Semantic + keyword search':response && !hits?'Local search unavailable · Keyword search':'Keyword search'}`}</p>
-    {rows.length ? <div className={'cards '+layout}>{rows.map((row,i)=><Card key={row.id??i} library={library} row={row} query={query} match={hits?.find(h=>h.id===row.id)}/>)}</div> :
+    {rows.length ? <div className={'cards '+layout}>{rows.map((row,i)=><Card key={row.id??i} library={library} row={row} query={query} match={hits?.find(h=>h.id===(row.id??'browser:'+library.rows.indexOf(row)))}/>)}</div> :
       <Empty>{loading?<h2>Looking for matching memories</h2>:query||host||date?<><h2>No matching sessions</h2><button className="secondary" onClick={reset}>Clear search and filters</button></>:<><h2>No workspaces yet</h2><button className="primary" onClick={()=>library.edit()}>Save a workspace</button></>}</Empty>}
   </>
 }

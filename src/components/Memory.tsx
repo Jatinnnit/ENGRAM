@@ -50,7 +50,7 @@ export function Highlight({value,query}:{value:string,query:string}) {
 export function Card({row,library,query='',match}:{row:Session,library:Library,query?:string,match?:Match}) {
   const host = domains([row])[0]
   return <article className="card">
-    {row.img && <img className="preview" src={row.img} alt="Saved snapshot"/>}
+    {row.img && <img className="preview" src={row.thumbnail??row.img} alt="Saved snapshot"/>}
     <div className="flex items-center gap-3">
       {host?<Site host={host} large/>:<Image size={19}/>}
       <span className="muted text-xs">{stamp(row.time)}</span>

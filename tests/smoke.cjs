@@ -47,11 +47,11 @@ async function main() {
     }
     if (result.method === 'Runtime.exceptionThrown') errors.push(result.params.exceptionDetails.text);
   });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
     const id = ++sequence;
     const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Timeout: ${method}`)); }, 30000);
     pending.set(id, { resolve: r => { clearTimeout(timer); resolve(r); }, reject: e => { clearTimeout(timer); reject(e); } });
-    socket.send(JSON.stringify({ id, method, params }));
+    socket.send(JSON.stringify({ id, method, params, sessionId }));
   });
   const evaluate = async expression => {
     const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: true });
@@ -128,6 +128,8 @@ async function main() {
     await click('input[name=tab]');
     await field('[name=title]','Extension test');
     await click(save);
+    for (let i=0;i<80 && !await evaluate("!!document.querySelector('article h2 button')");i++) await delay(100);
+    await check('extension saved the workspace',"document.querySelector('article h2')?.textContent==='Extension test'");
     await click(review);
     await click('dialog .primary');
     await delay(450);
@@ -138,6 +140,12 @@ async function main() {
     return;
   }
   await navigate();
+  if (process.env.ENGRAM_BROWSER_AI==='1') {
+    await require('./browser-ai.cjs')({evaluate,check,click,field,route,action,send,socket,delay});
+    assert.deepEqual(errors,[]);
+    await send('Browser.close').catch(()=>{});
+    return;
+  }
   if (process.env.ENGRAM_FOCUS==='1') {
     const run = require('./focus.cjs');
     await run({evaluate,check,click,field,route,action,send,connected,staticBuild,delay});

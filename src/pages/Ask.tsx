@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { focusApi, demo } from '../services/focus'
-import { engine } from '../services/engine'
 import { day, stamp } from '../utils/memory'
 import type { Session, FocusSession } from '../types'
 import type { Match } from '../services/engine'
@@ -12,6 +11,7 @@ type Evidence = {
   title:string
   text:string
   errors:string[]
+  excerpt?:string
   next?:string
   session?:string
   row?:Session
@@ -84,8 +84,8 @@ export function Ask({library,sessions}:{library:import('../types').Library,sessi
     setBusy(true)
     setFallback(!library.semantic)
     let hits:Match[]=[]
-    if (library.connected) {
-      try {hits=await focusApi.recall(value,library.sample)}
+    if (library.intelligence.mode!=='keyword') {
+      try {hits=await library.intelligence.recall(value,library.rows,library.sample)}
       catch {setFallback(true)}
     }
     const found=interpret(value,rows,hits)
@@ -93,14 +93,14 @@ export function Ask({library,sessions}:{library:import('../types').Library,sessi
       const anchor=found.rows[0]
       const urls=anchor.row?.urls ?? (anchor.session==='demo'?demo:sessions.find(s=>s.id===anchor.session))?.urls ?? []
       let links:string[]=[]
-      if (library.connected && anchor.row?.id) {
-        links=await engine.related(anchor.row.id,library.sample).then(items=>items.map(i=>i.id)).catch(()=>[])
+      if (anchor.row) {
+        links=await library.intelligence.related(anchor.row,library.rows,library.sample).then(items=>items.map(i=>i.id)).catch(()=>[])
       } else if (library.connected && anchor.session && anchor.session!=='demo') {
         links=await focusApi.related(anchor.session).then(items=>items.map(i=>i.id)).catch(()=>[])
       }
       const related=rows.filter(r=>r!==anchor && (links.includes(r.id)||r.row?.urls.some(u=>urls.includes(u))))
       setResult({label:'Related workspaces · reference shown first',rows:related.length?[anchor,...related.slice(0,3)]:[]})
-    } else setResult(found)
+    } else setResult({...found,rows:found.rows.map(row=>({...row,excerpt:hits.find(hit=>hit.id===row.id)?.excerpt}))})
     setBusy(false)
   }
   return <>
@@ -117,7 +117,7 @@ export function Ask({library,sessions}:{library:import('../types').Library,sessi
       <small>{stamp(r.time)} · {r.session?'Focus capture':'Workspace'}</small>
       <h2>{r.title}</h2>
       {r.errors.length>0 && <p role="alert">{r.errors.join('\n')}</p>}
-      <p>{r.text.slice(0,360)}</p>
+      <p>{r.excerpt??r.text.slice(0,360)}</p>
       {r.next && <p>Saved next action · {r.next}</p>}
       {r.row?<button className="secondary" onClick={()=>library.review(r.row!)}>Review workspace and related memories</button>:
         <Link className="text-btn" to={'/focus?id='+r.session+(r.id===r.session?'':'&frame='+r.id)}>{r.id===r.session?'View focus session':'View capture in replay'}</Link>}

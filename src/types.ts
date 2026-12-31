@@ -11,6 +11,8 @@ export interface Session {
   urls: string[]
   time: number
   img?: string
+  thumbnail?: string
+  revision?: string
 }
 
 export interface Preferences {
@@ -48,6 +50,7 @@ export interface FocusSession {
 export interface Library {
   connected: boolean
   semantic: boolean
+  intelligence: import('./services/intelligence').Intelligence
   rows: Session[]
   sample: boolean
   review: (row: Session) => void
