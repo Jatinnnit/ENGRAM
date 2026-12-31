@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock3, Globe, Layers3, Play, Search, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Card, Empty, Resources } from '../components/Memory'
@@ -23,7 +23,7 @@ function Activity({rows}:{rows:Session[]}) {
   </div>
 }
 
-export function Home({library,name,search}:{library:Library,name:string,search:(q:string)=>void}) {
+export function Home({library,name,search,intelligenceSetup}:{library:Library,name:string,search:(q:string)=>void,intelligenceSetup?:ReactNode}) {
   const {rows,review,edit} = library
   const [guideDismissed,setGuideDismissed] = useState(storage.guideDismissed)
   const latest = rows[0]
@@ -38,6 +38,7 @@ export function Home({library,name,search}:{library:Library,name:string,search:(
       <kbd>Ctrl K</kbd>
     </div>
     <div className="suggestions"><span>Try</span>{['login error','machine learning','project gallery'].map(q=><button key={q} onClick={()=>search(q)}>{q}</button>)}</div>
+    {intelligenceSetup}
     {demoEvidence && demoWorkspace && !guideDismissed && <section className="box stack" aria-labelledby="demo-guide">
       <div className="flex items-center justify-between gap-3">
         <h2 id="demo-guide">Try the ENGRAM demo</h2>

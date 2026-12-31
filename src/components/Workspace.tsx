@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, Camera, Copy, Pencil, Play, Trash2, X } from 'lucide-react'
 import { capture, extension, resume } from '../services/browser'
 import { valid } from '../services/storage'
-import { engine, readImage } from '../services/engine'
+import { readImage } from '../services/engine'
+import type { Intelligence } from '../services/intelligence'
 import type { Library, Session } from '../types'
 import { domain, stamp } from '../utils/memory'
 import { Site } from './Memory'
@@ -20,7 +21,7 @@ export function Panel({title,close,children}:{title:string,close:()=>void,childr
   </dialog>
 }
 
-export function Editor({row,save,connected,pending}:{row?:Session,save:(row:Session)=>void,connected:boolean,pending:boolean}) {
+export function Editor({row,save,analyze,pending}:{row?:Session,save:(row:Session)=>void,analyze?:Intelligence['ocr'],pending:boolean}) {
   const [img,setImg] = useState(row?.img || '')
   const [ocr,setOcr] = useState(row?.ocr || '')
   const [title,setTitle] = useState(row?.title || '')
@@ -46,16 +47,17 @@ export function Editor({row,save,connected,pending}:{row?:Session,save:(row:Sess
       const image = repeat?img:file?await readImage(file):await capture(request.signal)
       setImg(image)
       if (!repeat) setOcr('')
-      if (!connected) return
+      if (!analyze) return
       processing = true
       setProgress('Reading screenshot locally…')
-      const result = await engine.ocr(image,request.signal)
-      setOcr(result.text)
-      if (!result.text) {
+      const text = await analyze(image,request.signal,setProgress)
+      request.signal.throwIfAborted()
+      setOcr(text)
+      if (!text) {
         setError('No text recognized. Try a clearer screenshot or save the image.')
         setRetry(true)
       } else if (!titleInput.current?.value.trim() || (suggested && titleInput.current.value===title)) {
-        setTitle(result.text.split('\n')[0].slice(0,100))
+        setTitle(text.split('\n')[0].slice(0,100))
         setSuggested(true)
       }
     } catch (e) {
@@ -111,9 +113,9 @@ export function Editor({row,save,connected,pending}:{row?:Session,save:(row:Sess
         }}/>
       </label>
       {progress && <p role="status">{progress}</p>}
-      {img && !connected && <p>Browser-only mode · Save the image with a title.</p>}
+      {img && !analyze && <p>Browser-only mode · Save the image with a title.</p>}
       {ocr && <label>Extracted text · review before saving<textarea value={ocr} maxLength={50000} onChange={e=>setOcr(e.target.value)}/></label>}
-      {connected && img && !busy && (retry || !ocr) && <button type="button" onClick={()=>picture(undefined,true)}>{retry?'Retry OCR':'Extract screenshot text'}</button>}
+      {analyze && img && !busy && (retry || !ocr) && <button type="button" onClick={()=>picture(undefined,true)}>{retry?'Retry OCR':'Extract screenshot text'}</button>}
     </div>
     <label>Where did you stop?<textarea name="note" defaultValue={row?.note} placeholder="What did you try?"/></label>
     <label>Next step<input name="next" defaultValue={row?.next} placeholder="What comes next?"/></label>
@@ -132,8 +134,10 @@ export function Recovery({row,library}:{row:Session,library:Library}) {
   const [status,setStatus] = useState('')
   const [related,setRelated] = useState<{id:string,reason:string}[]>([])
   useEffect(()=>{
-    if (row.id && library.connected) engine.related(row.id,library.sample).then(setRelated).catch(()=>setRelated([]))
-  },[row,library.connected,library.sample])
+    let current=true
+    library.intelligence.related(row,library.rows,library.sample).then(result=>{if (current) setRelated(result)}).catch(()=>{if (current) setRelated([])})
+    return ()=>{current=false}
+  },[row,library.intelligence,library.sample])
   const links = library.rows.filter(r=>r!==row && r.urls.some(u=>row.urls.includes(u)))
   const others = [...new Set([...related.flatMap(item=>library.rows.filter(r=>r.id===item.id)),...links])].slice(0,3)
   return <div className="stack">

@@ -51,17 +51,21 @@ export const engine = {
   related:(id:string,demo:boolean)=>call<Pick<Match,'id'|'reason'>[]>('related/'+id+'?demo='+demo)
 }
 
-export async function readImage(file:File) {
+export async function validateImage(file:Blob) {
   if (!['image/png','image/jpeg'].includes(file.type) || file.size>8*1024*1024) throw Error('Use a PNG or JPEG up to 8 MiB.')
   const bytes = new Uint8Array(await file.slice(0,8).arrayBuffer())
   const signature = file.type==='image/png' ? [137,80,78,71,13,10,26,10] : [255,216,255]
   if (!signature.every((n,i)=>bytes[i]===n)) throw Error('Invalid image signature.')
   const bitmap = await createImageBitmap(file)
-  try {
-    if (bitmap.width*bitmap.height>16000000 || Math.max(bitmap.width,bitmap.height)>8192) throw Error('Maximum size is 16 megapixels and 8192 px per side.')
-  } finally {
+  if (bitmap.width*bitmap.height>16000000 || Math.max(bitmap.width,bitmap.height)>8192) {
     bitmap.close()
+    throw Error('Maximum size is 16 megapixels and 8192 px per side.')
   }
+  return bitmap
+}
+
+export async function readImage(file:File) {
+  (await validateImage(file)).close()
   return new Promise<string>((resolve,reject)=>{
     const reader = new FileReader()
     reader.onload=()=>resolve(String(reader.result))

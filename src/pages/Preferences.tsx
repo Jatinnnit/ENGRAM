@@ -5,12 +5,18 @@ import { focusApi } from '../services/focus'
 import { stamp } from '../utils/memory'
 import type { FocusSession, Library, Preferences, Session } from '../types'
 
-export function Privacy({library,personal,importRows,clear,blocked,migrate,focusSessions,focusRestored}:{library:Library,personal:Session[],importRows:(rows:Session[])=>void,clear:()=>void,blocked:boolean,migrate?:()=>void,focusSessions:FocusSession[],focusRestored:(session:FocusSession)=>void}) {
+export function Privacy({library,personal,importRows,clear,blocked,migrate,focusSessions,focusRestored,
+  browserBytes,exportRows,migrateLegacy,clearAssets}:{
+  library:Library,personal:Session[],importRows:(rows:Session[])=>void,clear:()=>void,blocked:boolean,
+  migrate?:()=>void,focusSessions:FocusSession[],focusRestored:(session:FocusSession)=>void,
+  browserBytes?:number,exportRows?:()=>Promise<Session[]>,migrateLegacy?:()=>void,clearAssets?:()=>Promise<void>
+}) {
   const [message,setMessage] = useState('')
   const [focusBusy,setFocusBusy] = useState(false)
   const [focusStatus,setFocusStatus] = useState('')
   const [focusError,setFocusError] = useState('')
-  const bytes = library.connected ? JSON.stringify(personal).length : storage.bytes()
+  const legacyBytes=storage.bytes()
+  const bytes = library.connected ? JSON.stringify(personal).length : legacyBytes===null?null:legacyBytes+(browserBytes??0)
   const completed = focusSessions.filter(session=>session.status!=='active')
   function downloadFile(name:string, data:Blob) {
     const link = document.createElement('a')
@@ -37,12 +43,19 @@ export function Privacy({library,personal,importRows,clear,blocked,migrate,focus
   }
   async function upload(file:File) {
     try {
+      if (file.size>64*1024*1024) throw Error('Use a workspace JSON file of 64 MiB or less.')
       const rows = parse(await file.text())
       if (!rows.length) return setMessage('The file contains no sessions.')
       if (confirm('Add '+rows.length+' workspaces to your personal library? Existing sessions will be kept.')) importRows(rows)
     } catch {
       setMessage('Invalid workspace file. Choose an ENGRAM JSON export.')
     }
+  }
+  async function exportWorkspaces() {
+    try {
+      const data=exportRows?await exportRows():personal
+      downloadFile('engram-sessions.json',new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+    } catch { setMessage('Could not export the browser library.') }
   }
   return <>
     <h1>Privacy</h1>
@@ -51,8 +64,9 @@ export function Privacy({library,personal,importRows,clear,blocked,migrate,focus
       <p>{bytes===null?'Usage unavailable':(bytes/1024).toFixed(1)+' KiB estimated usage'} · {personal.length} personal workspaces</p>
       <p>{library.connected?'The local engine stores workspaces and screenshots in %LOCALAPPDATA%\\ENGRAM. Preferences stay in your browser.':'Notes, URLs, snapshots and preferences live in this browser profile. The extension and each website have separate storage. Clearing site data removes the browser library. Large snapshots can fill the browser quota.'} Personal data and exports are unencrypted.</p>
       {migrate && <button className="primary" disabled={blocked} onClick={migrate}>Move browser sessions to local engine</button>}
+      {migrateLegacy && <button className="secondary" disabled={blocked} onClick={migrateLegacy}>Move older browser records to IndexedDB</button>}
       <div className="flex flex-wrap gap-3">
-        <button className="secondary" disabled={blocked} onClick={()=>downloadFile('engram-sessions.json',new Blob([JSON.stringify(personal,null,2)],{type:'application/json'}))}><Download size={16}/>Export JSON</button>
+        <button className="secondary" disabled={blocked} onClick={()=>void exportWorkspaces()}><Download size={16}/>Export JSON</button>
         <button className="secondary" disabled={blocked} onClick={()=>document.getElementById('import')?.click()}><Upload size={16}/>Import JSON</button>
         <input hidden type="file" id="import" accept=".json,application/json" onChange={e=>{
           const file = e.target.files?.[0]
@@ -63,6 +77,15 @@ export function Privacy({library,personal,importRows,clear,blocked,migrate,focus
       </div>
       {message && <p role="alert">{message}</p>}
     </section>
+    {clearAssets && <section className="box stack">
+      <h2>On-device AI downloads</h2>
+      <p>Remove cached MiniLM weights and OCR language data. Your saved workspaces stay available.</p>
+      <button className="secondary" disabled={focusBusy} onClick={()=>void transferFocus(async()=>{
+        await clearAssets()
+        return 'Downloaded model and language data cleared.'
+      })}>Remove downloaded AI assets</button>
+      {focusStatus.startsWith('Downloaded') && <p role="status">{focusStatus}</p>}
+    </section>}
     <section className="box stack">
       <h2>Focus Session backups</h2>
       {library.connected?<>

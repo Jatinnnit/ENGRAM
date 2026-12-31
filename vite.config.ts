@@ -1,10 +1,45 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwind from '@tailwindcss/vite'
-import { copyFileSync, readFileSync } from 'node:fs'
+import { copyFileSync, createReadStream, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { request } from 'node:http'
 import type { Plugin } from 'vite'
+
+const browserAssets = new Map([
+  ['ort-wasm-simd-threaded.mjs','onnxruntime-web/dist/ort-wasm-simd-threaded.mjs'],
+  ['ort-wasm-simd-threaded.wasm','onnxruntime-web/dist/ort-wasm-simd-threaded.wasm'],
+  ['ocr-worker.min.js','tesseract.js/dist/worker.min.js'],
+  ['tesseract-core-lstm.wasm.js','tesseract.js-core/tesseract-core-lstm.wasm.js'],
+  ['eng.traineddata.gz','@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz'],
+  ['onnxruntime-LICENSE','../docs/licenses/onnxruntime.txt'],
+  ['onnxruntime-NOTICES','../docs/licenses/onnxruntime-third-party.txt'],
+  ['tessdata-LICENSE','../docs/licenses/tessdata-best.txt'],
+  ['transformers-LICENSE','@huggingface/transformers/LICENSE'],
+  ['tesseract-core-LICENSE','tesseract.js-core/LICENSE'],
+  ['tesseract-LICENSE','tesseract.js/LICENSE.md']
+])
+
+function intelligenceAssets():Plugin {
+  return {
+    name:'intelligence-assets',
+    configureServer(server) {
+      server.middlewares.use('/intelligence',(request,response,next)=>{
+        const name=request.url?.slice(1)??''
+        const source=browserAssets.get(name)
+        if (!source) return next()
+        response.setHeader('Content-Type',name.endsWith('.wasm')?'application/wasm':
+          /\.m?js$/.test(name)?'text/javascript':'application/octet-stream')
+        createReadStream(join('node_modules',source)).pipe(response)
+      })
+    },
+    generateBundle() {
+      for (const [name,source] of browserAssets) {
+        this.emitFile({type:'asset',fileName:'intelligence/'+name,source:readFileSync(join('node_modules',source))})
+      }
+    }
+  }
+}
 
 // Only the loopback dev server can attach the local API token.
 function engine(): Plugin {
@@ -46,13 +81,24 @@ function engine(): Plugin {
 export default defineConfig(({mode}) => ({
   base: './',
   server: { host: '127.0.0.1', port: 8765, strictPort: true, cors: false,
-    watch:{ignored:['**/backend/.venv/**','**/test-results/**','**/backend/__pycache__/**']}, fs:{
+    watch:{ignored:['**/dist*/**','**/backend/.venv/**','**/test-results/**','**/backend/__pycache__/**']}, fs:{
     deny:['.env','.env.*','*.{crt,pem,token,db,sqlite,sqlite3,sqlite3-journal}','engram-focus-*.zip','engram-sessions*.json','**/.git/**','**/screenshots/**','**/.venv/**','**/focus/**','**/test-results/**']
   } },
   build: { outDir: mode === 'extension' ? 'dist-extension' : 'dist' },
-  plugins: [engine(), react(), tailwind(), {
+  optimizeDeps:{entries:['index.html']},
+  worker:{format:'es'},
+  plugins: [engine(), react(), tailwind(), ...(mode==='extension'?[]:[intelligenceAssets()]), {
     name: 'extension-files',
     apply: 'build',
+    enforce:'pre',
+    resolveId(id) {
+      if (mode==='extension' && id==='./embeddingClient') return '\0extension-embedding'
+      if (mode==='extension' && id==='./browserOcr') return '\0extension-ocr'
+    },
+    load(id) {
+      if (id==='\0extension-embedding') return 'export function createEmbeddingWorker(){throw Error("Browser AI requires the ENGRAM web app.")}'
+      if (id==='\0extension-ocr') return 'export function recognize(){throw Error("Browser OCR requires the ENGRAM web app.")}'
+    },
     writeBundle() {
       if (mode === 'extension') {
         for (const file of ['manifest.json', 'open.js']) copyFileSync(file, 'dist-extension/' + file)
