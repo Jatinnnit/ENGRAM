@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Camera, ArrowUpRight, X, Fingerprint, Bookmark } from 'lucide-react'
+import { ArrowUpRight, Bookmark, Camera, Check, ChevronDown, Fingerprint, FolderOpen, Plus, X } from 'lucide-react'
 import { useCases } from '../hooks/useCases'
 import { useDiagnostic } from '../hooks/useDiagnostic'
 import { matchIncidents } from '../services/incidents'
@@ -12,6 +12,92 @@ import type { Session } from '../types'
 import './quick.css'
 
 const NEW_WORKSPACE = '__new__'
+
+function WorkspaceSelect({
+  value,
+  workspaces,
+  onChange,
+}: {
+  value: string
+  workspaces: Session[]
+  onChange: (id: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const selected = value === NEW_WORKSPACE
+    ? undefined
+    : workspaces.find((w, i) => (w.id ?? 'legacy:' + i) === value)
+
+  useEffect(() => {
+    if (!open) return
+    function onPointerDown(e: MouseEvent) {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        setOpen(false)
+      }
+    }
+    window.addEventListener('mousedown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown, true)
+    }
+  }, [open])
+
+  return <div className="quick-select" ref={rootRef}>
+    <button
+      type="button"
+      className="quick-select-trigger"
+      aria-haspopup="listbox"
+      aria-expanded={open}
+      aria-label="Target workspace"
+      onClick={() => setOpen(v => !v)}
+    >
+      <span className="quick-select-label">
+        {selected ? <FolderOpen size={14} /> : <Plus size={14} />}
+        <span>{selected ? selected.title : 'Create new workspace'}</span>
+      </span>
+      <ChevronDown size={15} className={open ? 'quick-chevron open' : 'quick-chevron'} />
+    </button>
+
+    {open && <div className="quick-select-menu" role="listbox" aria-label="Choose workspace">
+      <button
+        type="button"
+        role="option"
+        aria-selected={value === NEW_WORKSPACE}
+        className="quick-select-option"
+        onClick={() => { onChange(NEW_WORKSPACE); setOpen(false) }}
+      >
+        <Plus size={14} />
+        <span className="quick-select-option-text">Create new workspace</span>
+        {value === NEW_WORKSPACE && <Check size={14} className="quick-select-check" />}
+      </button>
+
+      <div className="quick-select-divider" />
+
+      {workspaces.length ? workspaces.map((w, i) => {
+        const id = w.id ?? 'legacy:' + i
+        const active = value === id
+        return <button
+          key={id}
+          type="button"
+          role="option"
+          aria-selected={active}
+          className="quick-select-option"
+          onClick={() => { onChange(id); setOpen(false) }}
+        >
+          <FolderOpen size={14} />
+          <span className="quick-select-option-text">{w.title}</span>
+          {active && <Check size={14} className="quick-select-check" />}
+        </button>
+      }) : <p className="quick-select-empty">No personal workspaces saved yet</p>}
+    </div>}
+  </div>
+}
 
 export function Quick(){
   const api=window.engramDesktop!
@@ -27,6 +113,7 @@ export function Quick(){
   const [busy,setBusy]=useState(false)
   const [message,status]=useState('')
   const input=useRef<HTMLTextAreaElement>(null)
+  const savePanel=useRef<HTMLDivElement>(null)
   const hash=useDiagnostic(text)
   const match=text.trim() && rows?matchIncidents(text,rows,hash)[0]:undefined
 
@@ -59,6 +146,10 @@ export function Quick(){
     void loadWorkspaces()
     input.current?.focus()
   }),[api,loadWorkspaces])
+
+  useEffect(() => {
+    if (image) savePanel.current?.scrollIntoView({ block: 'nearest' })
+  }, [image])
 
   async function snap(){
     setSample(false);setBusy(true);status('')
@@ -152,25 +243,20 @@ export function Quick(){
         <p className="quick-fix">{match.incident.fix||'No fix recorded yet.'}</p><p>{match.incident.verification}</p></>:
         <p>{!rows?'Connecting to personal cases…':text.trim()?'No reliable match. '+(match?.reason??''):rows.length+' personal cases · Ctrl + Shift + D checks copied text.'}</p>}
       </div>
-      {image && <div className="quick-save-panel">
+      {image && <div className="quick-save-panel" ref={savePanel}>
         <div className="quick-save-top">
           <img src={image} alt="Review this capture before saving"/>
           <div className="quick-save-fields">
-            <label>Save to
-              <select aria-label="Target workspace" value={targetId} onChange={e=>setTargetId(e.target.value)}>
-                <option value={NEW_WORKSPACE}>Create new workspace</option>
-                {workspaces.map((w,i)=>{
-                  const id=w.id??'legacy:'+i
-                  return <option key={id} value={id}>{w.title}</option>
-                })}
-              </select>
-            </label>
+            <div className="quick-field">
+              <span className="quick-field-label">Save to</span>
+              <WorkspaceSelect value={targetId} workspaces={workspaces} onChange={setTargetId}/>
+            </div>
             {targetId===NEW_WORKSPACE && <input aria-label="New workspace title" placeholder="Workspace title (optional)" maxLength={200} value={title} onChange={e=>setTitle(e.target.value)}/>}
             <input aria-label="Where did you stop?" placeholder={targetId===NEW_WORKSPACE?'Where did you stop?':'Add a note to this workspace (optional)'} maxLength={500} value={note} onChange={e=>write(e.target.value)}/>
           </div>
         </div>
         <div className="quick-save-foot">
-          <span>Saves to {useEngine?'local engine':'browser library (IndexedDB)'}</span>
+          <span>Saves to {useEngine?'local engine':'browser library (IndexedDB)'}{!workspaces.length && targetId===NEW_WORKSPACE?' · First personal workspace':''}</span>
           <div className="flex gap-2">
             <button type="button" className="secondary" disabled={busy} onClick={()=>{picture('');status('')}}>Discard</button>
             <button type="button" className="primary" disabled={busy} onClick={save}><Bookmark size={15}/>{targetId===NEW_WORKSPACE?'Save new':'Update workspace'}</button>
