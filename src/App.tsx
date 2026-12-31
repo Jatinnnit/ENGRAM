@@ -14,6 +14,8 @@ import { Privacy, Settings } from './pages/Preferences'
 import { Graph } from './pages/Graph'
 import { Panel, Editor, Recovery } from './components/Workspace'
 import { SourcePicker } from './components/SourcePicker'
+import { Companion } from './components/Companion'
+import { signalCompanion } from './services/companions'
 import { ocrSamples, samples } from './services/samples'
 import { storage } from './services/storage'
 import { extension } from './services/browser'
@@ -169,6 +171,7 @@ export function App() {
         commit([row,...store.rows.filter(r=>r!==original)])
     if (saved) {
       setSample(false)
+      signalCompanion('resolved', `Saved “${row.title}”`, 3600)
       navigate('/workspaces')
     }
   }
@@ -263,7 +266,7 @@ export function App() {
       <Icon size={19}/><span>{label}</span>
     </NavLink>)
   }
-  return <div className={'shell'+(collapsed?' compact':'')+(mobile?' mobile':'')+(reduced?' reduced':'')+(window.engramDesktop?' desktop-app':'')}>
+  return <div className={'shell'+(collapsed?' compact':'')+(mobile?' mobile':'')+(reduced?' reduced':'')+(window.engramDesktop?' desktop-app':'')+((prefs.companionPlacement==='corner' && prefs.companion!=='none')?' has-corner-companion':'')}>
     <SourcePicker/>
     {mobile && <button aria-label="Dismiss menu" className="shade" onClick={()=>setMobile(false)}/>}
     <aside>
@@ -273,6 +276,29 @@ export function App() {
       </div>
       <nav>{nav(pages.slice(0,-2))}</nav>
       <nav className="mt-auto">{nav(pages.slice(-2))}</nav>
+      {(prefs.companionPlacement ?? 'sidebar') === 'sidebar' && (
+        <Companion
+          id={prefs.companion ?? 'ember-spirit'}
+          customName={prefs.companionName}
+          placement="sidebar"
+          showTips={prefs.companionTips !== false}
+          focusLabel={recorder.active ? (recorder.paused ? 'Focus paused' : `Focus · ${Math.max(1, Math.ceil((recorder.active.duration * 60000 - (recorder.clock - recorder.active.start)) / 60000))}m left`) : undefined}
+          latest={library.rows[0]}
+          onResume={row => library.review(row)}
+          onSave={() => library.edit()}
+          onCheckClipboard={async () => {
+            try {
+              const clip = (await navigator.clipboard.readText()).trim()
+              if (clip) {
+                navigate('/debug?q=' + encodeURIComponent(clip.slice(0, 1500)))
+                return
+              }
+            } catch {}
+            navigate('/debug')
+          }}
+          onCustomize={() => navigate('/settings')}
+        />
+      )}
       <div className="local" title={extension?'Extension storage':'Browser storage'}>
         <i className={store.blocked?'problem':''}/><span>{store.blocked?'Storage error':local?'Local engine connected':'Browser-only mode'}</span>
       </div>
@@ -329,5 +355,28 @@ export function App() {
     {dialog && <Panel key={dialog.kind} title={dialog.kind==='review'?'Resume your workspace':dialog.row?'Edit workspace':'Save workspace'} close={()=>setDialog(undefined)}>
       {dialog.kind==='edit'?<Editor row={dialog.row} save={save} analyze={analyze} pending={pending || browserLoading}/>:<Recovery key={dialog.row!.id??dialog.row!.time} row={dialog.row!} library={library}/>}
     </Panel>}
+    {(prefs.companionPlacement ?? 'sidebar') === 'corner' && (
+      <Companion
+        id={prefs.companion ?? 'ember-spirit'}
+        customName={prefs.companionName}
+        placement="corner"
+        showTips={prefs.companionTips !== false}
+        focusLabel={recorder.active ? (recorder.paused ? 'Focus paused' : `Focus · ${Math.max(1, Math.ceil((recorder.active.duration * 60000 - (recorder.clock - recorder.active.start)) / 60000))}m left`) : undefined}
+        latest={library.rows[0]}
+        onResume={row => library.review(row)}
+        onSave={() => library.edit()}
+        onCheckClipboard={async () => {
+          try {
+            const clip = (await navigator.clipboard.readText()).trim()
+            if (clip) {
+              navigate('/debug?q=' + encodeURIComponent(clip.slice(0, 1500)))
+              return
+            }
+          } catch {}
+          navigate('/debug')
+        }}
+        onCustomize={() => navigate('/settings')}
+      />
+    )}
   </div>
 }

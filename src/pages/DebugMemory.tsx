@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, CircleHelp, CircleX, Download, Fingerprint, Network, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
 import { demo } from '../services/focus'
 import { casesShared, saveCases, useCases } from '../hooks/useCases'
 import { matchIncidents, demoIncidents, type Incident } from '../services/incidents'
+import { clearCompanionSignal, signalCompanion } from '../services/companions'
 import type { FocusSession } from '../types'
 import { Capsule } from '../components/Capsule'
 import { MemoryGraph, TimeMachine } from '../components/InvestigationViews'
@@ -42,10 +43,17 @@ export function DebugMemory({sample,sessions}:{sample:boolean,sessions:FocusSess
   const [graph,setGraph]=useState(false)
   const source=(sample?[demo]:sessions).find(s=>s.id===params.get('session'))
   const frame=source?.frames.find(f=>f.id===params.get('frame'))
-  const text=query??frame?.ocr??''
+  const text=query??frame?.ocr??params.get('q')??''
   const digest=useDiagnostic(text)
+  const liveMatches=useMemo(()=>rows&&text.trim()?matchIncidents(text,rows,digest):[],[rows,text,digest])
+  useEffect(()=>{
+    if(!rows || !text.trim()){clearCompanionSignal();return}
+    const strong=liveMatches.find(m=>m.kind==='strong')
+    if(strong) signalCompanion('match',`Match: ${strong.incident.title}`)
+    else signalCompanion('ambiguous',liveMatches[0]?.reason??'No reliable match yet')
+  },[rows,text,liveMatches])
   if(!rows) return <p role="alert">Waiting for debug cases. Check local storage if this persists.</p>
-  const matches=matchIncidents(text,rows,digest)
+  const matches=liveMatches
   const selected=rows.find(r=>r.id===params.get('id'))??matches[0]?.incident??rows[0]
   const linked=(sample?[demo]:sessions).find(s=>s.id===selected?.sessionId)
   function select(id:string) {
@@ -59,6 +67,7 @@ export function DebugMemory({sample,sessions}:{sample:boolean,sessions:FocusSess
   }
   async function save(item:Incident) {
     await commit([item,...rows!.filter(r=>r.id!==item.id)])
+    signalCompanion('resolved', item.fix ? `Fix saved · ${item.title}` : `Saved · ${item.title}`, 3600)
     setParams({id:item.id},{replace:true})
     setGraph(false)
     setMessage('')

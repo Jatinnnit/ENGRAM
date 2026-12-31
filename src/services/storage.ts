@@ -1,4 +1,7 @@
 import type { Preferences, Session } from '../types'
+import { COMPANIONS, type CompanionId } from './companions'
+
+const validCompanions = new Set<string>(['none', ...COMPANIONS.map(c => c.id)])
 
 export function valid(url: string) {
   try {
@@ -53,9 +56,20 @@ export const storage = {
   preferences(): Preferences {
     try {
       const p = JSON.parse(localStorage.getItem(prefKey) ?? '{}')
-      return {name: typeof p.name === 'string' ? p.name : '', view: p.view === 'list' ? 'list' : 'grid', reduced: p.reduced === true}
+      const companion = (typeof p.companion === 'string' && validCompanions.has(p.companion)
+        ? p.companion
+        : 'ember-spirit') as CompanionId
+      return {
+        name: typeof p.name === 'string' ? p.name : '',
+        view: p.view === 'list' ? 'list' : 'grid',
+        reduced: p.reduced === true,
+        companion,
+        companionName: typeof p.companionName === 'string' ? p.companionName : '',
+        companionPlacement: p.companionPlacement === 'corner' ? 'corner' : 'sidebar',
+        companionTips: p.companionTips !== false,
+      }
     } catch {
-      return {name: '', view: 'grid', reduced: false}
+      return {name: '', view: 'grid', reduced: false, companion: 'ember-spirit', companionName: '', companionPlacement: 'sidebar', companionTips: true}
     }
   },
   setPreferences(p: Preferences) {

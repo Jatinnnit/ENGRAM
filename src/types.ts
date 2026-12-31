@@ -19,6 +19,10 @@ export interface Preferences {
   name: string
   view: 'grid' | 'list'
   reduced: boolean
+  companion?: import('./services/companions').CompanionId
+  companionName?: string
+  companionPlacement?: import('./services/companions').CompanionPlacement
+  companionTips?: boolean
 }
 
 export interface Frame {
