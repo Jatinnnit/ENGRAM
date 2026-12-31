@@ -9,6 +9,7 @@ import { valid } from '../services/storage'
 import { clock, stamp } from '../utils/memory'
 import type { FocusSession, Frame, Library, Session } from '../types'
 import type { useFocus } from '../hooks/useFocus'
+import './layoutPages.css'
 
 type Recorder = ReturnType<typeof useFocus>
 
@@ -207,18 +208,24 @@ export function Focus({recorder:r,library,personal,available}:{recorder:Recorder
     return <Replay key={selected.id} session={selected} recorder={r} library={{...library,rows}}/>
   }
   return <>
-    <h1>Focus Sessions</h1>
-    <div className="filters">
-      <button className="primary" disabled={!available||!!r.active||r.starting} onClick={()=>setSetup(true)}>Start Focus Session</button>
-      {!available && <p>Start the local engine with OCR to capture a session.</p>}
-      {r.starting && <button onClick={()=>r.finish()}>Cancel browser sharing request</button>}
+    <div className="focus-head">
+      <h1>Focus Sessions</h1>
+      <div className="focus-head-actions">
+        {!available && <p>Start the local engine with OCR to capture a session.</p>}
+        {r.starting && <button className="secondary" onClick={()=>r.finish()}>Cancel browser sharing request</button>}
+        <button className="primary" disabled={!available||!!r.active||r.starting} onClick={()=>setSetup(true)}>Start Focus Session</button>
+      </div>
     </div>
-    {sessions.map(s=><section className="box stack" key={s.id}>
-      <h2>{s.title}</h2>
-      <p>{s.demo?'Synthetic demo · Read-only':s.status==='review'?'Awaiting review':s.status==='active'?'Active':'Saved'} · {s.frames.length} screenshots · {stamp(s.start)}</p>
-      {s.status!=='active'?<button className="secondary" onClick={()=>setParams({id:s.id})}>{s.status==='review'?'Review captures':'Replay session'}</button>:
-        !r.active && <button className="secondary" onClick={()=>focusApi.stop(s.id).then(r.update)}>End session and review</button>}
-    </section>)}
+    <div className="focus-list">
+      {sessions.map(s=><section className="box focus-card" key={s.id}>
+        <div className="focus-card-copy">
+          <h2>{s.title}</h2>
+          <p>{s.demo?'Synthetic demo · Read-only':s.status==='review'?'Awaiting review':s.status==='active'?'Active':'Saved'} · {s.frames.length} screenshots · {stamp(s.start)}</p>
+        </div>
+        {s.status!=='active'?<button className="secondary" onClick={()=>setParams({id:s.id})}>{s.status==='review'?'Review captures':'Replay session'}</button>:
+          !r.active && <button className="secondary" onClick={()=>focusApi.stop(s.id).then(r.update)}>End session and review</button>}
+      </section>)}
+    </div>
     {setup && <Setup recorder={r} close={()=>setSetup(false)}/>}
   </>
 }
