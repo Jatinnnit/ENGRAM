@@ -157,7 +157,7 @@ export function Companion({
           title={`${displayName} · ${statusLine}`}
           onClick={() => { setDismissedSeq(signal.seq); setOpen(v => !v) }}
         >
-          <CompanionSprite key={mood + ':' + signal.seq} id={spec.id} mood={mood} size={46} />
+          <CompanionSprite key={mood + ':' + signal.seq} id={spec.id} mood={mood} size={64} />
         </button>
       </div>
     )
