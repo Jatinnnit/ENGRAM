@@ -1,0 +1,8 @@
+.workspace-network>svg {background:radial-gradient(ellipse at center,#222222,#181818)}
+.workspace-network text {font:500 12px 'Inter Variable',system-ui,sans-serif;pointer-events:none}
+.workspace-network line {pointer-events:none;stroke-width:1.35}
+.workspace-network .box {min-width:0;overflow-wrap:anywhere;max-height:clamp(420px,68vh,800px);overflow-y:auto}
+.workspace-network g[role=button]:active {cursor:grabbing}
+@media (prefers-reduced-motion:reduce) {
+  .workspace-network .graph-camera,.workspace-network g[role=button],.workspace-network line {transition:none}
+}

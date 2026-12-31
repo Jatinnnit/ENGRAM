@@ -284,9 +284,36 @@ async function main() {
   await click('[aria-label="Previous day"]');
   await check('previous day groups sessions by hour',"document.querySelectorAll('.hour').length===3 && document.querySelectorAll('article').length===3");
   await route('/graph');
+  await action("document.querySelector('.graph svg').scrollIntoView({block:'center'})");
+  const graphPoints = () => evaluate(`[...document.querySelectorAll('.graph [data-node]')].map(n=>{
+    const m=n.getScreenCTM();return {x:m.e,y:m.f}
+  })`);
+  const beforeDrag=await graphPoints();
+  const {x:gx,y:gy}=beforeDrag[0];
+  const dx=gx>await evaluate('innerWidth/2')?-100:100;
+  const mouse=(type,x,buttons)=>send('Input.dispatchMouseEvent',{type,x,y:gy,button:'left',buttons,clickCount:1});
+  await mouse('mousePressed',gx,1);
+  for(let i=1;i<=6;i++) await mouse('mouseMoved',gx+dx*i/6,1);
+  await mouse('mouseReleased',gx+dx,0);
+  await delay(350);
+  const afterDrag=await graphPoints();
+  assert(Math.abs(afterDrag[0].x-gx-dx)<3,'dragged node followed pointer');
+  assert(afterDrag.slice(1).some((point,i)=>Math.abs(point.x-beforeDrag[i+1].x)>3),'other nodes responded');
+  await check('drag does not trigger click zoom',"document.querySelector('.graph-scale').textContent==='100%'");
+  await check('visible graph labels do not overlap',`(()=>{
+    const boxes=Array.from(document.querySelectorAll('.workspace-network text'),t=>t.getBoundingClientRect());
+    return boxes.length>1 && boxes.every((a,i)=>boxes.slice(i+1).every(b=>a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top));
+  })()`);
+  await click('[aria-label="Reset view"]');
   await action("document.querySelector('.graph [role=button]').dispatchEvent(new MouseEvent('click',{bubbles:true}))");
+  await check('graph selection centers and zooms',`(()=>{
+    const node=document.querySelector('.graph [aria-pressed=true]');
+    const m=node.transform.baseVal.getItem(0).matrix;
+    const camera=document.querySelector('.graph svg g').transform.baseVal;
+    return camera.getItem(1).matrix.a===2 && Math.abs(camera.getItem(0).matrix.e+2*m.e)<.01;
+  })()`);
   await click('[aria-label="Zoom in"]');
-  await check('graph selection and zoom',"document.querySelector('.graph [aria-pressed=true]') && document.querySelector('.graph svg g').getAttribute('transform').includes('1.2')");
+  await check('graph manual zoom',"document.querySelector('.graph svg g').getAttribute('transform').includes('scale(2.4)')");
   await click('[aria-label="Reset view"]');
   await check('graph reset',"!document.querySelector('.graph [aria-pressed=true]')");
   await click(create);
