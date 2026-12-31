@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Monitor, Search, AppWindow, X } from 'lucide-react'
+import { AppWindow, Monitor, Search, X } from 'lucide-react'
 import './sourcePicker.css'
 
 export interface CaptureSourceItem {
@@ -85,42 +85,81 @@ export function SourcePicker() {
   const screens = filtered.filter(item => item.kind === 'screen')
   const windows = filtered.filter(item => item.kind === 'window')
 
-  function renderGroup(label: string, items: CaptureSourceItem[]) {
-    if (!items.length) return null
-    return <section className="picker-group">
-      <h3>{label}</h3>
-      <div className="picker-grid">
-        {items.map(item => <button key={item.id} type="button" className="picker-item" onClick={() => pick(item.id)} title={item.displayName}>
-          <div className="picker-thumb">
-            {item.thumbnail ? <img src={item.thumbnail} alt="" /> : item.kind === 'screen' ? <Monitor size={24} /> : <AppWindow size={24} />}
-          </div>
-          <div className="picker-meta">
-            {item.appIcon ? <img src={item.appIcon} alt="" className="picker-icon" /> : item.kind === 'screen' ? <Monitor size={14} className="picker-icon-fallback" /> : <AppWindow size={14} className="picker-icon-fallback" />}
-            <span className="picker-name"><strong>{item.appName}</strong>{item.title && item.title.toLowerCase() !== item.appName.toLowerCase() ? <span>{' - ' + item.title}</span> : null}</span>
-          </div>
-        </button>)}
-      </div>
-    </section>
+  function renderLabel(item: CaptureSourceItem) {
+    const showSub = item.title && item.title.toLowerCase() !== item.appName.toLowerCase()
+    return <span className="picker-name">
+      <strong>{item.appName}</strong>
+      {showSub ? <span>{' - ' + item.title}</span> : null}
+    </span>
+  }
+
+  function renderIcon(item: CaptureSourceItem) {
+    if (item.appIcon) return <img src={item.appIcon} alt="" className="picker-icon" />
+    return item.kind === 'screen'
+      ? <Monitor size={14} className="picker-icon-fallback" />
+      : <AppWindow size={14} className="picker-icon-fallback" />
   }
 
   return <div className="picker-backdrop" role="dialog" aria-modal="true" aria-label="Choose a screen or window to capture" onMouseDown={e => { if (e.target === e.currentTarget) close() }}>
     <div className="picker-modal">
       <div className="picker-head">
         <h2>Choose a screen or window</h2>
-        <button type="button" className="icon" aria-label="Cancel capture" onClick={close}><X size={18} /></button>
+        <button type="button" className="icon" aria-label="Cancel capture" onClick={close}><X size={17} /></button>
       </div>
-      <div className="picker-search">
-        <Search size={15} />
-        <input ref={searchRef} value={filter} onChange={e => setFilter(e.target.value)} placeholder="Filter by app or window title…" aria-label="Filter screens and windows" />
+
+      <div className="picker-search-wrap">
+        <div className="picker-search">
+          <Search size={15} />
+          <input ref={searchRef} value={filter} onChange={e => setFilter(e.target.value)} placeholder="Filter by app or window title" aria-label="Filter screens and windows" />
+          {filter && <button type="button" className="picker-clear" aria-label="Clear filter" onClick={() => { setFilter(''); searchRef.current?.focus() }}><X size={14} /></button>}
+        </div>
       </div>
+
       <div className="picker-body">
-        {renderGroup('Screens', screens)}
-        {renderGroup('Windows', windows)}
+        {screens.length > 0 && <section className="picker-group">
+          <h3>Screens</h3>
+          <div className="picker-screens">
+            {screens.map(item => <button key={item.id} type="button" className="picker-screen-row" onClick={() => pick(item.id)} title={item.displayName}>
+              <div className="picker-screen-thumb">
+                {item.thumbnail ? <img src={item.thumbnail} alt="" /> : <Monitor size={18} />}
+              </div>
+              <div className="picker-screen-copy">
+                <div className="picker-meta">
+                  {renderIcon(item)}
+                  <div className="picker-screen-text">
+                    {renderLabel(item)}
+                    <small>Full desktop display</small>
+                  </div>
+                </div>
+              </div>
+            </button>)}
+          </div>
+        </section>}
+
+        {windows.length > 0 && <section className="picker-group">
+          <h3>Windows</h3>
+          <div className="picker-grid">
+            {windows.map(item => <button key={item.id} type="button" className="picker-item" onClick={() => pick(item.id)} title={item.displayName}>
+              <div className="picker-thumb">
+                {item.thumbnail ? <img src={item.thumbnail} alt="" /> : <AppWindow size={22} />}
+              </div>
+              <div className="picker-meta">
+                {renderIcon(item)}
+                {renderLabel(item)}
+              </div>
+            </button>)}
+          </div>
+        </section>}
+
         {!filtered.length && <p className="picker-empty">No screens or windows match “{filter}”.</p>}
       </div>
+
       <div className="picker-foot">
-        <span>{filtered.length} {filtered.length === 1 ? 'source' : 'sources'}</span>
-        <button type="button" className="secondary" onClick={close}>Cancel</button>
+        <span className="picker-count">{filtered.length} {filtered.length === 1 ? 'source' : 'sources'}</span>
+        <div className="picker-foot-actions">
+          <kbd>Esc</kbd>
+          <button type="button" className="secondary" onClick={close}>Cancel</button>
+        </div>
       </div>
     </div>
   </div>
